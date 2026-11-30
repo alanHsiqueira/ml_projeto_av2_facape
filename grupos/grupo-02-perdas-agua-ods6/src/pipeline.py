@@ -228,12 +228,21 @@ def etapa_features(cfg: dict) -> None:
 def etapa_modelos(cfg: dict) -> None:
     """Treina baseline + tres familias e registra em experiments/runs.csv.
 
-    Implemente:
-      * uma funcao build_*() por familia, lendo hiperparametros do YAML;
-      * busca de hiperparametros em CV interna (nunca no teste);
-      * log append-only em `saidas.runs` com modelo, params, seed e metricas.
+    A busca e a comparacao usam apenas os folds internos do treino. O holdout de
+    teste nao e carregado nesta etapa.
     """
-    print("[modelos] pendente: implementada na E4 (baseline de persistencia + 3 familias)")
+    from src.models.modelagem import executar_modelagem
+
+    resultados = executar_modelagem(cfg, RAIZ, versao_git())
+    print(
+        f"[modelos] {len(resultados)} modelos | comparacao preliminar em "
+        f"{cfg['saidas']['tabelas']}comparacao-modelos-preliminar.csv"
+    )
+    print(
+        resultados[
+            ["modelo", "mae_validacao_cv_pp", "rmse_validacao_cv_pp"]
+        ].to_string(index=False)
+    )
 
 
 def etapa_avaliacao(cfg: dict) -> None:

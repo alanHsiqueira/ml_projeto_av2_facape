@@ -25,13 +25,27 @@ que nunca viu. Não é validação em anos futuros (limitação registrada na E2
 | Família | Implementação | Justificativa | Hiperparâmetros testados |
 | ------- | ------------- | ------------- | ------------------------ |
 | baseline | persistência (IAG2013 de 2023) | referência da pergunta da E1 | — |
-| 1 | a definir na E4 | | |
-| 2 | a definir na E4 | | |
-| 3 | a definir na E4 | | |
+| linear regularizada | Ridge | estima efeitos lineares e controla colinearidade | `alpha`: 0,1; 1; 10; 100 |
+| ensemble de árvores | RandomForestRegressor | captura relações não lineares e interações | `max_depth`: sem limite/10; `min_samples_leaf`: 2/5 |
+| distância | KNeighborsRegressor | referência local não paramétrica; exige escala | `n_neighbors`: 5/15/30; `weights`: uniforme/distância |
 
 Indicações da EDA para a E4 (ver `notebooks/01-eda-perdas-agua.ipynb`): linear
 **regularizado** por causa da colinearidade (fig. 5); árvores/ensembles lidam
 bem com caudas e ausências; kNN exige a padronização já feita.
+
+### Procedimento da E4
+
+- A busca em grade usa 3 folds (`configs/base.yaml → busca.cv_interna`), com
+  seed 42 e MAE como critério de seleção; RMSE é métrica secundária.
+- O pré-processamento fica dentro do `Pipeline` de cada modelo e é ajustado
+  novamente em cada fold. Só `data/processed/treino.csv` é carregado nesta
+  etapa; o holdout `teste.csv` não participa da busca nem dos resultados E4.
+- `experiments/runs.csv` mantém uma linha por modelo e execução. A tabela
+  `reports/tables/comparacao-modelos-preliminar.csv` é gerada pelo pipeline,
+  ordenada pelo MAE médio de validação.
+- Essas métricas são preliminares: a grade seleciona o melhor candidato nos
+  mesmos folds usados para resumir a busca. A comparação final será feita na
+  E5 com o protocolo de validação repetida.
 
 ## 3. Teste estatístico (E5)
 

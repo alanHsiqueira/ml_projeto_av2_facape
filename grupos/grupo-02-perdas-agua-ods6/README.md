@@ -89,7 +89,7 @@ para se eles diferirem dos auditados na E2.
 python -m venv .venv
 .venv/Scripts/activate            # Windows (Linux/macOS: source .venv/bin/activate)
 python -m pip install -r requirements.txt
-python -m src.pipeline --config configs/base.yaml   # ~5 s: carga + split + preparação
+python -m src.pipeline --config configs/base.yaml   # carga, preparação e modelagem E4
 make eda                                            # ~30 s: reexecuta o notebook de EDA
 ```
 
@@ -101,12 +101,14 @@ python -c "import nbformat; from nbclient import NotebookClient; p='notebooks/01
 
 Também é possível abrir o notebook no VS Code/Jupyter e executar todas as células.
 
-Etapas implementadas até a E3: `dados` (carga, recorte e pareamento
-2023 → 2024) e `features` (split treino/teste e preparação sem vazamento). As
-etapas `modelos` (E4) e `avaliacao` (E5) aparecem como pendentes, sem erro.
+Etapas implementadas até a E4: `dados` (carga, recorte e pareamento
+2023 → 2024), `features` (split e preparação sem vazamento) e `modelos`
+(baseline mais três famílias, com busca interna no treino). A etapa `avaliacao`
+(E5) permanece pendente.
 Saídas: `data/processed/` (base pareada, treino/teste originais e preparados;
-não versionado), `reports/tables/preparacao-*.csv` e `reports/environment.json`.
-O comando Docker será validado na E6.
+não versionado), `experiments/runs.csv`, `reports/tables/` e
+`reports/environment.json`. A E4 não carrega nem consulta o holdout de teste. O
+comando Docker será validado na E6.
 
 ## E3 — EDA e preparação
 
@@ -127,11 +129,24 @@ O comando Docker será validado na E6.
   treino; 54 saltos > 30 p.p. (4,6 %) respondem por ~27 % desse erro.
 - Justificativas e alternativas rejeitadas: [`docs/decisoes-tecnicas.md`](docs/decisoes-tecnicas.md), seção 4.
 
-## 5. Resultados principais
+## 5. Resultados preliminares da E4
 
-Ainda não há resultados de modelos. A avaliação planejada é de regressão, com
-MAE como métrica principal e comparação com uma referência que repete a perda
-observada no ano anterior. O par 2023→2024 será tratado como exploratório:
+Os resultados da busca interna e a tabela comparativa são gerados pelo pipeline
+em [`reports/tables/comparacao-modelos-preliminar.csv`](reports/tables/comparacao-modelos-preliminar.csv);
+cada execução também é registrada em `experiments/runs.csv`. A comparação usa
+MAE (pontos percentuais) para seleção e RMSE como métrica secundária. Como a
+grade seleciona o melhor modelo nos mesmos folds que resumem a busca, esses
+números são exploratórios e não substituem a validação repetida prevista para
+a E5. O holdout de teste permanece intocado nesta etapa.
+
+Na CV interna de 3 folds, o Random Forest obteve o menor MAE preliminar
+(7,4729 p.p.; parâmetros: profundidade sem limite e folha mínima 2), ante
+8,0257 p.p. da persistência. O RMSE correspondente foi 12,0379 p.p. contra
+13,4386 p.p. da persistência. O KNN teve MAE de treino praticamente zero e
+MAE de validação de 9,5478 p.p., sinal de sobreajuste. Estes resultados não
+definem ainda o modelo final.
+
+O par 2023→2024 é tratado como exploratório:
 embora a fórmula do alvo seja a mesma, as notas metodológicas têm critérios de
 não cálculo diferentes. Não se afirma comparabilidade plena nem generalização
 para outros anos; a ressalva está detalhada no dicionário de dados.

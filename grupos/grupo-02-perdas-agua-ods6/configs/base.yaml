@@ -55,6 +55,20 @@ modelos:
   baseline:
     tipo: persistencia             # repete IAG2013 de 2023 (pergunta da E1)
     parametros: {}
+  ridge:
+    familia: linear_regularizada
+    parametros:
+      alpha: [0.1, 1.0, 10.0, 100.0]
+  random_forest:
+    familia: ensemble_arvores
+    parametros:
+      max_depth: [null, 10]
+      min_samples_leaf: [2, 5]
+  knn:
+    familia: distancia
+    parametros:
+      n_neighbors: [5, 15, 30]
+      weights: [uniform, distance]
 
 busca:
   metodo: grid
