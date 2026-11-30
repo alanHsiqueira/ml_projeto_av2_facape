@@ -113,7 +113,7 @@ def _resumo_baseline(
     }
 
 
-CHAVE_RUN = ("modelo", "hiperparametros", "seed", "commit")
+CHAVE_RUN = ("modelo", "hiperparametros", "seed", "commit", "observacao")
 
 
 def _ler_runs(caminho: Path) -> list[dict[str, str]]:
@@ -128,23 +128,28 @@ def _ler_runs(caminho: Path) -> list[dict[str, str]]:
 
 
 def _registrar_runs(caminho: Path, linhas: list[dict[str, Any]]) -> None:
-    """Registra as execucoes sem duplicar.
+    """Acrescenta execucoes ao log append-only, sem duplicar.
 
-    Reexecutar o pipeline no mesmo commit, com o mesmo modelo, hiperparametros e
-    seed, substitui o registro anterior em vez de acrescentar uma copia. Execucoes
-    de commits ou configuracoes diferentes sao preservadas como historico.
+    `docs/estrutura-projeto.md` exige que runs.csv nunca tenha linhas antigas
+    sobrescritas. Uma execucao repetida no mesmo commit, com o mesmo modelo,
+    hiperparametros, seed e observacao (protocolo), ja esta registrada e nao e
+    acrescentada de novo; nenhuma linha existente e alterada ou removida.
     """
 
     def chave(linha: dict[str, Any]) -> tuple[str, ...]:
         return tuple(str(linha[c]) for c in CHAVE_RUN)
 
-    novas = {chave(linha) for linha in linhas}
-    existentes = [linha for linha in _ler_runs(caminho) if chave(linha) not in novas]
+    existentes = _ler_runs(caminho)
+    vistas = {chave(linha) for linha in existentes}
+    novas = [linha for linha in linhas if chave(linha) not in vistas]
+    if not novas:
+        return
     caminho.parent.mkdir(parents=True, exist_ok=True)
-    with caminho.open("w", newline="", encoding="utf-8") as arquivo:
+    with caminho.open("a", newline="", encoding="utf-8") as arquivo:
         writer = csv.DictWriter(arquivo, fieldnames=COLUNAS_RUNS, lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(existentes + linhas)
+        if not existentes:
+            writer.writeheader()
+        writer.writerows(novas)
 
 
 def executar_modelagem(cfg: dict, raiz: Path, commit: str) -> pd.DataFrame:

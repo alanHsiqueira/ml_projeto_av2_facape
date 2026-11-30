@@ -11,8 +11,8 @@ Contrato deste esqueleto:
   3. executa as etapas em ordem: dados -> features -> modelos -> avaliacao;
   4. grava tabelas em `reports/tables/` e figuras em `reports/figures/`.
 
-Estado: `dados` e `features` implementadas na E3 e `modelos` na E4; `avaliacao`
-(E5) ainda pendente -- e pulada com aviso, sem falhar a execucao.
+Estado: `dados` e `features` (E3), `modelos` (E4) e `avaliacao` (E5)
+implementadas.
 Nao crie um `notebook` paralelo com a logica do pipeline -- o Docker executa AQUI.
 O notebook de EDA apenas LE as saidas desta etapa.
 """
@@ -59,14 +59,19 @@ def fixar_sementes(seed: int) -> None:
 
 
 def versao_git() -> str:
+    """Hash curto do commit; sufixo `+modificado` se a pasta do grupo tem
+    alteracoes nao commitadas (o resultado nao corresponde so ao commit)."""
     try:
-        return subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"],
-            capture_output=True,
-            text=True,
-            cwd=RAIZ,
-            timeout=10,
-        ).stdout.strip() or "sem-git"
+        def git(*args: str) -> str:
+            return subprocess.run(
+                ["git", *args], capture_output=True, text=True, cwd=RAIZ, timeout=10
+            ).stdout.strip()
+
+        commit = git("rev-parse", "--short", "HEAD")
+        if not commit:
+            return "sem-git"
+        sujo = git("status", "--porcelain", "--untracked-files=normal", "--", "src", "configs")
+        return f"{commit}+modificado" if sujo else commit
     except (OSError, subprocess.SubprocessError):
         return "sem-git"
 
@@ -246,15 +251,15 @@ def etapa_modelos(cfg: dict) -> None:
 
 
 def etapa_avaliacao(cfg: dict) -> None:
-    """Valida com CV repetida, aplica teste estatistico e gera figuras.
+    """CV repetida aninhada, testes estatisticos, IC e figuras (E5).
 
-    Implemente:
-      * mesma lista de folds (mesma seed) para todos os modelos;
-      * media e desvio da metrica principal;
-      * teste conforme `teste_estatistico` + tamanho de efeito + IC;
-      * tabelas em `saidas.tabelas` e figuras em `saidas.figuras`.
+    Mesmos 50 folds externos para todos os modelos; Friedman + Wilcoxon/Holm e
+    t corrigido de Nadeau-Bengio; IC 95 % corrigido; figuras em
+    `saidas.figuras`. Usa so o treino: o holdout de teste nao e lido.
     """
-    print("[avaliacao] pendente: implementada na E5 (CV repetida + teste estatistico)")
+    from src.evaluation.avaliacao import executar_avaliacao
+
+    executar_avaliacao(cfg, RAIZ, versao_git())
 
 
 ETAPAS = {

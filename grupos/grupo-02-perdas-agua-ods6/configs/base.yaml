@@ -49,6 +49,9 @@ validacao:
   n_repeats: 10
   metrica_principal: mae           # pontos percentuais
   metrica_secundaria: rmse
+  busca_aninhada: true             # GridSearchCV interno em cada fold externo
+  n_jobs: -1                       # folds externos em paralelo (resultado identico)
+  sensibilidade_agrupada: UF       # analise extra: CV que deixa uma UF inteira de fora
 
 # Seções abaixo são definidas e implementadas na E4/E5.
 modelos:
@@ -82,6 +85,15 @@ saidas:
   runs: experiments/runs.csv
 
 teste_estatistico:
-  metodo: null                     # definido na E5
+  # justificativa e tabela de decisao em docs/decisoes-tecnicas.md, secao 3
+  omnibus: friedman                # >= 3 modelos, 50 blocos pareados (folds)
+  post_hoc: wilcoxon               # par a par, pareado por fold
+  conservador: nadeau_bengio       # t pareado com variancia corrigida (folds sobrepostos)
+  correcao: holm
   alpha: 0.05
-  correcao: null                   # definido na E5
+  diferenca_minima_pp: 1.0         # ganho de MAE minimo com relevancia pratica
+  n_bootstrap: 2000                # IC dos subgrupos (reamostra municipios)
+
+importancia:
+  metodo: permutacao               # nos 5 folds de validacao da 1a repeticao
+  n_repeticoes: 5

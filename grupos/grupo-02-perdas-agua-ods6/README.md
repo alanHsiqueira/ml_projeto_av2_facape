@@ -3,7 +3,8 @@
 > Projeto AV2 de Machine Learning · FACAPE 2026.2  
 > Pasta: `grupos/grupo-02-perdas-agua-ods6` · E2: auditoria concluída, com ressalvas ·
 > E3: EDA e pipeline de preparação executáveis · E4: baseline e três famílias de
-> modelos com comparação preliminar
+> modelos com comparação preliminar · E5: CV repetida aninhada, testes
+> estatísticos e figuras com IC
 
 ## Integrantes
 
@@ -102,14 +103,15 @@ python -c "import nbformat; from nbclient import NotebookClient; p='notebooks/01
 
 Também é possível abrir o notebook no VS Code/Jupyter e executar todas as células.
 
-Etapas implementadas até a E4: `dados` (carga, recorte e pareamento
-2023 → 2024), `features` (split e preparação sem vazamento) e `modelos`
-(baseline mais três famílias, com busca interna no treino). A etapa `avaliacao`
-(E5) permanece pendente.
+Etapas implementadas até a E5: `dados` (carga, recorte e pareamento
+2023 → 2024), `features` (split e preparação sem vazamento), `modelos`
+(baseline mais três famílias, com busca interna no treino) e `avaliacao` (CV
+repetida 5×10 aninhada, testes estatísticos, IC e figuras; ~3 min com vários
+núcleos). Para rodar só a E5: `python -m src.pipeline --etapa avaliacao`.
 Saídas: `data/processed/` (base pareada, treino/teste originais e preparados;
 não versionado), `experiments/runs.csv`, `reports/tables/` e
-`reports/environment.json`. A E4 não carrega nem consulta o holdout de teste. O
-comando Docker será validado na E6.
+`reports/environment.json`. Nem a E4 nem a E5 carregam ou consultam o holdout
+de teste. O comando Docker será validado na E6.
 
 ## E3 — EDA e preparação
 
@@ -160,6 +162,47 @@ embora a fórmula do alvo seja a mesma, as notas metodológicas têm critérios 
 não cálculo diferentes. Não se afirma comparabilidade plena nem generalização
 para outros anos; a ressalva está detalhada no dicionário de dados.
 
+## E5 — Comparação estatística
+
+Protocolo completo, tabela de escolha do teste e discussão em
+[`docs/decisoes-tecnicas.md`](docs/decisoes-tecnicas.md), seções 1 e 3. Código em
+`src/evaluation/` (`avaliacao.py`, `estatistica.py`, `figuras.py`).
+
+- **Protocolo:** `RepeatedKFold` 5×10 sobre os 1.166 municípios do treino, com
+  os mesmos 50 folds para todos os modelos. Em cada fold externo, a busca de
+  hiperparâmetros (3 folds internos), a seleção de preditores por ausência e a
+  preparação são reajustadas só na parte de ajuste. O holdout não é usado.
+- **Resultados (MAE, média ± desvio [IC 95% corrigido], p.p.):**
+
+  | Modelo | MAE |
+  |---|---|
+  | Random Forest | 7,45 ± 0,62 [6,80; 8,10] |
+  | Persistência | 8,03 ± 0,81 [7,18; 8,87] |
+  | Ridge | 8,29 ± 0,62 [7,64; 8,93] |
+  | KNN | 9,42 ± 0,68 [8,71; 10,13] |
+
+- **Testes:** Friedman χ²(3) = 130,6, p ≈ 4 × 10⁻²⁸ (W = 0,87). Post-hoc
+  Wilcoxon com Holm e, como teste conservador para folds dependentes, t pareado
+  corrigido de Nadeau–Bengio com Holm.
+- **Campeão vs. segundo:** o Random Forest supera a persistência em 0,58 p.p.
+  [0,14; 1,01] (7,2%; p Holm = 4 × 10⁻¹¹ no Wilcoxon e 0,021 no teste
+  corrigido). O ganho é real, mas fica quase inteiramente abaixo do mínimo relevante de
+  1 p.p. definido antes dos resultados. No alerta de 40%, ele deixa de alertar
+  76 dos 501 municípios acima do limite, contra 101 da persistência.
+- **Cuidado:** o ganho se concentra em SE, AL, MA e PB e não aparece em PE+BA.
+  Quando uma UF inteira fica fora do ajuste, o Random Forest erra **mais** que a
+  persistência (9,37 contra 8,03 p.p.). O modelo não deve ser usado em UF ou
+  prestador sem dados de treino.
+- **Figuras** (`reports/figures/figura-e5-*.png`):
+  1. MAE por modelo com IC;
+  2. comparações pareadas com IC;
+  3. resíduos;
+  4. importância por permutação;
+  5. erro por subgrupo com IC.
+- **Tabelas** (`reports/tables/`): `cv-repetida-*.csv`, `teste-*.csv`,
+  `erro-subgrupos.csv`, `alerta-limites.csv`, `importancia-atributos.csv` e
+  `sensibilidade-cv-por-uf.csv`.
+
 ## 6. Limitações iniciais
 
 - A cobertura municipal, os anos disponíveis e a comparabilidade metodológica
@@ -178,9 +221,11 @@ para outros anos; a ressalva está detalhada no dicionário de dados.
   prestadores, nem como diagnóstico definitivo da rede.
 - **Dados pessoais:** a auditoria inicial não identificou dados de pessoa
   natural nas planilhas municipais; reavaliar se outras fontes forem usadas.
-- **Desempenho por subgrupo:** o erro será reportado separadamente para a
-  RIDE Petrolina–Juazeiro, para PE+BA e por UF; não há resultados nesta etapa.
-  Não usar o modelo para o Piauí, sub-representado na base.
+- **Desempenho por subgrupo:** o erro por UF, PE+BA e RIDE Petrolina–Juazeiro
+  está em `reports/tables/erro-subgrupos.csv` (E5). Em PE+BA o modelo não melhora
+  a persistência. A RIDE (6 municípios no treino) e o Piauí (12) têm amostra
+  pequena demais para conclusões. Não usar o modelo para o Piauí nem para UFs ou
+  prestadores ausentes do ajuste.
 - **Uso de IA generativa:** assistente de IA foi usado como apoio para organizar
   e redigir os documentos iniciais. O grupo deve revisar as decisões e validar
   todas as informações sobre dados e metodologia.
@@ -189,6 +234,12 @@ para outros anos; a ressalva está detalhada no dicionário de dados.
   o pipeline foi executado do zero; a auditoria da E2 foi reexecutada e reproduziu
   as tabelas versionadas; os números citados nos textos foram conferidos com as
   saídas do código; os hashes dos arquivos baixados conferem com os da E2.
+- **Uso de IA generativa na E5:** assistente de IA (Claude) escreveu
+  `src/evaluation/`, a seção 3 de `docs/decisoes-tecnicas.md` e este resumo.
+  Verificação: as funções estatísticas foram testadas com dados sintéticos; a
+  etapa foi executada duas vezes com resultados idênticos; os números do texto
+  foram conferidos com as tabelas geradas. O grupo deve revisar a escolha do
+  teste e o mínimo relevante de 1 p.p.
 
 ## Estrutura desta pasta
 
@@ -201,6 +252,7 @@ grupo-02-perdas-agua-ods6/
 │   ├── data/                 # auditoria (E2) e carga da base pareada (E3)
 │   ├── features/             # split e preparação sem vazamento (E3)
 │   ├── models/               # baseline e três famílias com busca interna (E4)
+│   ├── evaluation/           # CV repetida aninhada, testes, IC e figuras (E5)
 │   └── pipeline.py           # ponto de entrada
 ├── notebooks/                # 01-eda-perdas-agua.ipynb (E3)
 ├── experiments/runs.csv

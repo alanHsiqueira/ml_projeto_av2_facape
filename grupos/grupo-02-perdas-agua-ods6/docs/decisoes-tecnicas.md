@@ -1,6 +1,6 @@
 # Decisões Técnicas — G02
 
-> Registro das decisões metodológicas do projeto de previsão de perdas de água na distribuição (ODS 6, meta 6.4). O documento identifica a decisão adotada, as alternativas rejeitadas e as evidências disponíveis. As decisões da E3 estão documentadas; os procedimentos de modelagem e inferência deverão ser confirmados nas entregas E4 e E5.
+> Registro das decisões metodológicas do projeto de previsão de perdas de água na distribuição (ODS 6, meta 6.4). O documento identifica a decisão adotada, as alternativas rejeitadas e as evidências disponíveis. Seções 1 e 3: protocolo e comparação estatística (E5); seção 2: modelos (E4); seção 4: preparação (E3). Todos os números das seções 1 e 3 vêm de `reports/tables/` e são gerados por `python -m src.pipeline`.
 
 ## 1. Protocolo de validação
 
@@ -13,8 +13,10 @@
 | Holdout | 20% da amostra: 292 municípios para teste e 1.166 para treinamento |
 | Semente aleatória | 42 |
 | Estratificação | Quintis do percentual de perdas de 2024 |
-| Validação cruzada E5 | `RepeatedKFold`, 5 folds × 10 repetições, com as mesmas partições para todos os modelos |
-| Ajuste de hiperparâmetros | Busca em grade com 3 folds internos |
+| Validação cruzada E5 | `RepeatedKFold`, 5 folds × 10 repetições (seed 42) **sobre o treino**: 50 folds externos, os mesmos para todos os modelos. Cada fold externo tem ~933 municípios de ajuste e ~233 de validação |
+| Ajuste de hiperparâmetros | **Busca aninhada**: em cada fold externo, `GridSearchCV` com 3 folds internos só na parte de ajuste; a parte de validação externa só mede o erro |
+| Seleção de preditores | Regra de > 20% de ausentes refeita **dentro de cada fold** (`SeletorAusencia` no `Pipeline`); IAG0005 e IAG3002 saíram nos 150 ajustes |
+| Análise de sensibilidade | CV que deixa uma UF inteira de fora (9 folds, também aninhada), para medir a generalização para uma UF e um prestador estadual não vistos |
 | Métrica principal | MAE, em pontos percentuais |
 | Métrica secundária | RMSE |
 | Baseline | Persistência do indicador `IAG2013` de 2023 |
@@ -23,9 +25,9 @@
 
 **Ausência de validação temporal:** O estudo utiliza apenas uma transição anual, de 2023 para 2024. Portanto, a avaliação verifica a capacidade de generalização para municípios não utilizados no treinamento nessa transição, mas não comprova desempenho em anos posteriores.
 
-**Controle de vazamento:** As transformações dependentes dos dados, incluindo imputação, padronização, recorte de extremos e seleção de colunas, deverão ser ajustadas exclusivamente sobre as partições de treinamento de cada fold.
+**Controle de vazamento:** seleção de colunas por ausência, recorte de extremos, imputação e padronização ficam dentro do `Pipeline` e são ajustados só na parte de ajuste de cada fold (externo e interno). Na E4 a regra de ausentes ainda era medida no treino inteiro; na E5 ela passou para dentro do fold.
 
-**Validação aninhada:** Na E5, o ajuste de hiperparâmetros deverá ocorrer dentro de cada fold externo, preservando a separação entre seleção e avaliação de modelos. O holdout permanecerá reservado à avaliação final.
+**Validação aninhada:** implementada na E5 (`src/evaluation/avaliacao.py`). Na E4 a mesma CV escolhia os hiperparâmetros e media o erro, o que deixava as métricas otimistas; agora quem escolhe (CV interna) não é quem mede (fold externo). O holdout de 292 municípios **não é lido** na E5: fica reservado a uma única confirmação final do modelo escolhido.
 
 **Representatividade:** É necessário documentar como a base municipal original foi reduzida aos 1.458 municípios utilizados na modelagem e verificar possíveis vieses decorrentes dessa seleção.
 
@@ -50,23 +52,65 @@ As métricas da E4 são preliminares, porque os mesmos folds participam da sele�
 
 ## 3. Comparação e testes estatísticos (E5)
 
-**Situação:** procedimento ainda não concluído.
+### 3.1 Escolha do teste (declarada antes dos resultados)
 
-A comparação utilizará os mesmos folds de validação externa para todos os modelos, permitindo calcular diferenças pareadas de MAE.
+| Situação no projeto | Teste | Por quê | Alternativa rejeitada |
+|---|---|---|---|
+| 4 modelos (persistência, Ridge, Random Forest, KNN), MAE em 50 folds pareados | **Friedman** (omnibus), H₀: os quatro modelos têm a mesma distribuição de postos de MAE | Regra do curso para ≥ 3 modelos; não supõe normalidade; usa o pareamento por fold | ANOVA de medidas repetidas (supõe normalidade e esfericidade) |
+| Comparação par a par após o Friedman (6 pares) | **Wilcoxon signed-rank** pareado, bilateral, com **Holm** | Post-hoc pareado por fold; Holm controla o erro familiar e é menos conservador que Bonferroni | Nemenyi (exige biblioteca extra e é mais conservador); 6 testes t sem correção (infla falso positivo) |
+| Folds de CV repetida compartilham municípios (não são independentes) | **t pareado corrigido de Nadeau–Bengio**, com Holm, como teste **conservador** | Wilcoxon e Friedman tratam os 50 folds como independentes e subestimam a incerteza; a correção multiplica a variância por (1/J + n_validação/n_ajuste) = 1/50 + 233/933 | Usar só o Wilcoxon (p-valores otimistas) |
+| Intervalo de confiança | **IC 95% t com variância corrigida** (mesma correção) para a média de cada modelo e para cada diferença; **bootstrap** de municípios (2.000 reamostragens) nos subgrupos | O IC precisa refletir a dependência entre folds; nos subgrupos a unidade reamostrada é o município | IC ingênuo média ± 1,96·s/√50 (estreito demais) |
+| Tamanho de efeito | **Ganho de MAE em p.p.** (efeito principal, na unidade do alvo) + ganho relativo (%), dz de Cohen e correlação rank-bisserial | A decisão da E1 é em pontos percentuais de perda | Só p-valor |
 
-A seleção do teste estatístico deverá considerar que os folds repetidos compartilham observações e, portanto, não são independentes.
+**Regra de decisão** (`configs/base.yaml → teste_estatistico`, aplicada por `_conclusao`): uma diferença só é afirmada se (1) o Friedman for significativo, (2) o Wilcoxon com Holm **e** o t corrigido com Holm derem p < 0,05. Ela só é chamada de **relevante** se o IC 95% corrigido inteiro ficar acima de **1,0 p.p.** de ganho de MAE. Esse mínimo foi fixado antes de rodar a E5: é cerca de 12% do erro da persistência (8 p.p.) e 5% do desvio do alvo (20 p.p.). Abaixo disso, a diferença some diante do ruído dos dados autodeclarados (65 municípios variam mais de 30 p.p. entre os anos). É uma convenção do grupo e deve ser validada com quem toma a decisão.
 
-Como possibilidade, será avaliado o teste t pareado corrigido de Nadeau–Bengio para comparações previamente definidas. Para a comparação de três ou mais modelos, será discutida a adequação de Friedman e de seus pós-testes, conforme os requisitos do professor e as limitações de utilizar folds correlacionados de uma única base.
+### 3.2 Resultados (CV repetida 5×10 aninhada, 1.166 municípios do treino)
 
-Ainda será necessário definir e justificar:
+| Modelo | MAE (p.p.) média ± desvio | IC 95% corrigido | RMSE (p.p.) | MAE de ajuste | Posto médio | Hiperparâmetros mais escolhidos |
+|---|---|---|---|---|---|---|
+| Random Forest | **7,45 ± 0,62** | [6,80; 8,10] | 11,98 | 4,22 | 1,08 | sem limite de profundidade, folha mínima 5 (40/50 folds) |
+| Persistência | 8,03 ± 0,81 | [7,18; 8,87] | 13,37 | 8,03 | 2,20 | — |
+| Ridge | 8,29 ± 0,62 | [7,64; 8,93] | 12,51 | 7,55 | 2,74 | `alpha` = 100 (40/50) |
+| KNN | 9,42 ± 0,68 | [8,71; 10,13] | 13,35 | 0,00 | 3,98 | 5 vizinhos, peso por distância (25/50) |
 
-- Hipótese nula e teste estatístico.
-- Correção para múltiplas comparações.
-- Intervalos de confiança de 95%.
-- Tamanho de efeito, preferencialmente expresso como diferença de MAE em pontos percentuais.
-- Relevância prática das diferenças observadas.
+Fonte: `reports/tables/cv-repetida-resumo.csv`; fold a fold em `cv-repetida-folds.csv`; figura `figura-e5-01-mae-cv-ic.png`.
 
-A conclusão não deverá se basear exclusivamente no menor MAE ou no p-valor. Também serão considerados a magnitude do ganho, a incerteza, a simplicidade e a interpretabilidade dos modelos.
+**Friedman:** χ²(3) = 130,6; p ≈ 4 × 10⁻²⁸; W de Kendall = 0,87 (ordenação muito consistente entre folds). Fonte: `teste-friedman.csv`.
+
+| Comparação (A melhor que B?) | Ganho de MAE de A (p.p.) [IC 95% corrigido] | Ganho relativo | p Holm Wilcoxon | p Holm corrigido | Conclusão pela regra |
+|---|---|---|---|---|---|
+| Random Forest vs persistência | **0,58 [0,14; 1,01]** | 7,2% | 4 × 10⁻¹¹ | 0,021 | diferença confirmada; relevância incerta (IC cruza 1 p.p.) |
+| Random Forest vs Ridge | 0,84 [0,52; 1,15] | 10,1% | 1 × 10⁻¹⁴ | 1 × 10⁻⁵ | diferença confirmada; relevância incerta |
+| Random Forest vs KNN | 1,97 [1,53; 2,42] | 20,9% | 1 × 10⁻¹⁴ | 6 × 10⁻¹¹ | diferença confirmada e relevante |
+| Persistência vs Ridge | 0,26 [−0,22; 0,74] | 3,1% | 4 × 10⁻⁴ | 0,28 | só o Wilcoxon detecta; o teste corrigido não confirma |
+| Persistência vs KNN | 1,40 [0,73; 2,06] | 14,8% | 1 × 10⁻¹⁴ | 3 × 10⁻⁴ | diferença confirmada; relevância incerta |
+| Ridge vs KNN | 1,14 [0,72; 1,55] | 12,1% | 2 × 10⁻¹⁴ | 6 × 10⁻⁶ | diferença confirmada; relevância incerta |
+
+Fonte: `teste-comparacoes-pareadas.csv` (inclui dz, rank-bisserial e em quantos folds A vence); figura `figura-e5-02-comparacoes-pareadas.png`. O Random Forest erra menos que a persistência em 46 dos 50 folds.
+
+### 3.3 A diferença entre o campeão e o segundo colocado importa?
+
+O campeão é o **Random Forest** e o segundo é a **persistência** (repetir a perda de 2023), que é justamente a referência da pergunta da E1.
+
+- **Estatisticamente, sim:** os dois testes rejeitam a igualdade após Holm, e o IC do ganho não inclui zero.
+- **Na prática, o ganho é pequeno e incerto:** 0,58 p.p. de MAE, com IC de 0,14 a 1,01 p.p. Quase o intervalo inteiro fica abaixo do mínimo relevante de 1 p.p.
+- **Na decisão de alerta, o ganho aparece:** com o limite de 40% (`alerta-limites.csv`, previsões fora do fold), o Random Forest deixa de alertar 76 dos 501 municípios acima do limite, contra 101 da persistência (sensibilidade de 0,85 contra 0,80), com precisão parecida (0,86 contra 0,86; 69 contra 67 alarmes falsos). Com o limite de 50%, os municípios não alertados caem de 118 para 97.
+- **O ganho não é uniforme** (`erro-subgrupos.csv`, figura 5):
+  - vem principalmente de SE (−5,2 p.p.), AL, MA e PB;
+  - em PE+BA, região da FACAPE, o ganho é de só 0,16 p.p., com IC [−0,27; 0,57], ou seja, sem evidência de melhora;
+  - no PI (12 municípios) e na RIDE Petrolina–Juazeiro (6), as amostras são pequenas demais para concluir.
+- **O ganho depende de ver municípios da mesma UF no ajuste:** na análise de sensibilidade que deixa uma UF inteira de fora (`sensibilidade-cv-por-uf.csv`), o Random Forest **erra mais** que a persistência (9,37 contra 8,03 p.p.; diferença de +1,34 [0,93; 1,77]). Ridge e KNN pioram ainda mais. Os municípios de SE, por exemplo, tiveram alta média de 8,4 p.p. em 2024 e compartilham os indicadores financeiros do mesmo prestador estadual (só 7 valores distintos de IFA1003 em 58 municípios). O modelo aprende o padrão do prestador a partir dos vizinhos. Isso é útil para prever municípios de UFs já representadas no ajuste, mas **não** sustenta o uso em uma UF ou prestador sem dados de treino.
+- **Importância:** a perda de 2023 domina (embaralhá-la aumenta o MAE em 6,3 p.p.). Em seguida vêm perdas por ligação (IAG2015, +1,5), dias de faturamento a receber (IFA1005, +0,7) e consumo em relação ao volume disponibilizado (IAG2010, +0,5). Fonte: `importancia-atributos.csv` e figura 4. Preditores correlacionados dividem a importância, então a ordem dos demais é instável.
+- **Sobreajuste:** o Random Forest tem MAE de ajuste de 4,2 p.p. contra 7,4 p.p. na validação. A busca aninhada preferiu folha mínima 5, mais regularizada que a da E4.
+
+**Decisão do grupo:** o Random Forest é o candidato para a confirmação única no holdout. Ele deve ser apresentado como uma melhora **modesta** sobre repetir o valor do ano anterior, útil sobretudo para reduzir municípios de perda alta que deixariam de ser alertados, e não como um ganho grande de precisão. A persistência continua sendo uma referência forte e muito mais simples. O Ridge não se distingue dela pelo teste corrigido, e o KNN é o pior modelo em todas as análises.
+
+### 3.4 Limitações da inferência
+
+- Os folds de CV repetida não são independentes. O Wilcoxon e o Friedman produzem p-valores otimistas; por isso a conclusão exige também o t corrigido.
+- Há só uma transição anual (2023 → 2024): nada aqui mede o desempenho em 2025.
+- O ganho medido na CV por município é otimista para UFs ou prestadores não vistos (seção 3.3).
+- Os subgrupos usam a média das previsões fora do fold nas 10 repetições. Por isso o MAE do Nordeste nessa tabela (7,34) difere um pouco da média por fold (7,45).
 
 ## 4. Decisões sobre preparação dos dados (E3)
 

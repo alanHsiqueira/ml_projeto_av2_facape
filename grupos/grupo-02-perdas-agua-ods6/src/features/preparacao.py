@@ -60,6 +60,39 @@ class RecortePercentil(BaseEstimator, TransformerMixin):
         return np.asarray([f"x{i}" for i in range(self.n_features_in_)], dtype=object)
 
 
+class SeletorAusencia(BaseEstimator, TransformerMixin):
+    """Mantem as colunas com ate `limite` de ausentes no conjunto do `fit`.
+
+    E a regra de 20 % da E2/E3 (`selecionar_preditores`) na forma de
+    transformador, para que a escolha de colunas tambem seja refeita dentro de
+    cada fold da validacao cruzada (E5). As colunas em `sempre` nunca saem.
+    """
+
+    def __init__(self, limite: float = 0.20, sempre: tuple[str, ...] = (ALVO_T,)):
+        self.limite = limite
+        self.sempre = sempre
+
+    def fit(self, X: pd.DataFrame, y=None):
+        if not isinstance(X, pd.DataFrame):
+            raise TypeError("SeletorAusencia espera um DataFrame com nomes de colunas")
+        ausente = X.isna().mean()
+        self.feature_names_in_ = np.asarray(X.columns, dtype=object)
+        self.n_features_in_ = X.shape[1]
+        self.colunas_ = [
+            c for c in X.columns if c in self.sempre or ausente[c] <= self.limite
+        ]
+        self.excluidas_ = [c for c in X.columns if c not in self.colunas_]
+        return self
+
+    def transform(self, X: pd.DataFrame) -> pd.DataFrame:
+        check_is_fitted(self, "colunas_")
+        return X[self.colunas_]
+
+    def get_feature_names_out(self, input_features=None):
+        check_is_fitted(self, "colunas_")
+        return np.asarray(self.colunas_, dtype=object)
+
+
 def faixas_do_alvo(y: pd.Series, n_faixas: int) -> pd.Series:
     """Quantis do alvo usados so para estratificar o split (nenhum fit)."""
     return pd.qcut(y, q=n_faixas, labels=False, duplicates="drop")
