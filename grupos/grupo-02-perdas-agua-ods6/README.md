@@ -1,4 +1,4 @@
-# G02 — Previsão de perdas de água em municípios brasileiros
+# G02 — Previsão de perdas de água em municípios do Nordeste
 
 > Projeto AV2 de Machine Learning · FACAPE 2026.2  
 > Pasta: `grupos/grupo-02-perdas-agua-ods6` · Entrega atual: E1
@@ -7,10 +7,10 @@
 
 | Nome | Matrícula | Papel |
 | ---- | --------- | ----- |
-| Alan Herculino Siqueira | 25782 | A definir pelo grupo |
-| Davi Cordeiro Gomes | 25794 | A definir pelo grupo |
-| Henderson Silva | 25883 | A definir pelo grupo |
-| Bruno Barros da Silva | 25932 | A definir pelo grupo |
+| Alan Herculino Siqueira | 25782 | Coordenação e proposta (E1): ODS, pergunta, decisão e riscos |
+| Davi Cordeiro Gomes | 25794 | Dados e auditoria (E2): fonte, licença, dicionário e qualidade |
+| Henderson Silva | 25883 | EDA e preparação (E3): visualizações e pipeline sem vazamento |
+| Bruno Barros da Silva | 25932 | Modelagem (E4): baseline, três famílias e comparação |
 
 ## 1. ODS, meta e problema
 
@@ -18,7 +18,7 @@
 - **Meta:** 6.4 — aumentar a eficiência do uso da água e contribuir para o
   enfrentamento da escassez hídrica.
 - **Tema:** previsão de perdas de água em redes de distribuição de municípios
-  brasileiros por meio de Machine Learning.
+  da Região Nordeste por meio de Machine Learning.
 - **Problema:** avaliar se indicadores municipais de um ano permitem prever o
   percentual de perdas de água no ano seguinte, sujeito à compatibilidade
   metodológica da série histórica.

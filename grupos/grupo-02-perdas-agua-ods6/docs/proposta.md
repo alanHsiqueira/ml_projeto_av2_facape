@@ -11,10 +11,22 @@
   água disponibilizada não chega ao uso final esperado. Prever municípios com
   perdas elevadas pode ajudar equipes responsáveis pelo abastecimento a
   direcionar avaliações técnicas e apoiar ações de uso mais eficiente da água.
-- **Relevância local:** O estudo abrangerá municípios brasileiros presentes na
-  base oficial. A cobertura de municípios de Pernambuco e do entorno da FACAPE
-  será verificada na auditoria dos dados; não presumimos que todos estarão
-  representados nem que os dados, por si só, comprovem a situação local.
+- **Relevância local:** O estudo abrangerá os municípios da **Região Nordeste**
+  presentes na base oficial, que inclui o semiárido e a bacia do São Francisco
+  onde está a FACAPE. O Nordeste perde, em média, mais água na distribuição do
+  que o restante do país. Os municípios de Pernambuco e da Bahia e os da RIDE
+  do Polo Petrolina/PE e Juazeiro/BA serão analisados como subgrupos. Não
+  presumimos que todos estarão representados nem que os dados, por si só,
+  comprovem a situação local.
+
+## 1.1 Escopo
+
+- **Dentro do escopo:** municípios do Nordeste (9 UFs), um município por
+  linha, com o percentual de perdas na distribuição como alvo.
+- **Fora do escopo:** municípios das demais regiões (no máximo, uma comparação
+  de sensibilidade), dados por prestador ou por trecho de rede, identificação
+  da causa das perdas, estimativa de custo das perdas e qualquer decisão
+  automática de investimento ou de penalização.
 
 ## 2. Problema
 
@@ -25,7 +37,7 @@ perdas, mas a disponibilidade de uma série histórica metodologicamente
 comparável ainda precisa ser confirmada.
 
 O projeto investigará se indicadores de um ano podem ajudar a prever o
-percentual de perdas do ano seguinte para um município. A previsão servirá
+percentual de perdas do ano seguinte para um município do Nordeste. A previsão servirá
 somente como sinal de apoio à triagem e à priorização de avaliações. Ela não
 identifica a causa da perda, não substitui inspeções, nem deve ser usada como
 avaliação definitiva do desempenho de um prestador.
@@ -35,7 +47,7 @@ avaliação definitiva do desempenho de um prestador.
 Usando os indicadores municipais do SINISA/SNIS no ano `t`, é possível prever o
 percentual de perdas de água no ano `t+1` com erro absoluto médio (MAE) menor do
 que o de uma referência que repete o valor de perdas do ano `t`, em municípios
-com observações comparáveis nos dois anos?
+da Região Nordeste com observações comparáveis nos dois anos?
 
 ## 4. Decisão
 
