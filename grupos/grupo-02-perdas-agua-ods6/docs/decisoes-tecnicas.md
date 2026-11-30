@@ -34,7 +34,7 @@
 | Família | Modelo | Justificativa | Hiperparâmetros |
 |---|---|---|---|
 | Baseline | Persistência | Verificar se os modelos superam a previsão baseada no valor de 2023 | Sem ajuste |
-| Linear regularizada | `Ridge` | Controlar efeitos da colinearidade e modelar relações lineares | `alpha`: 0,1; 1; 10; 100 |
+| Linear regularizada | `Ridge` | Controlar efeitos da colinearidade e modelar relações lineares | `alpha`: 0,1; 1; 10; 100; 300; 1.000; 3.000 (grade estendida porque o melhor valor, 100, estava no limite) |
 | Ensemble de árvores | `RandomForestRegressor` | Capturar relações não lineares e interações | `max_depth`: sem limite/10; `min_samples_leaf`: 2/5 |
 | Distância | `KNeighborsRegressor` | Comparar com um método não paramétrico baseado em vizinhos | `n_neighbors`: 5/15/30; `weights`: uniforme/distância |
 

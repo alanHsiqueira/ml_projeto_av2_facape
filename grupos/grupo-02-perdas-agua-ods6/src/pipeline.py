@@ -11,8 +11,8 @@ Contrato deste esqueleto:
   3. executa as etapas em ordem: dados -> features -> modelos -> avaliacao;
   4. grava tabelas em `reports/tables/` e figuras em `reports/figures/`.
 
-Estado: `dados` e `features` implementadas na E3; `modelos` (E4) e `avaliacao`
-(E5) ainda pendentes -- sao puladas com aviso, sem falhar a execucao.
+Estado: `dados` e `features` implementadas na E3 e `modelos` na E4; `avaliacao`
+(E5) ainda pendente -- e pulada com aviso, sem falhar a execucao.
 Nao crie um `notebook` paralelo com a logica do pipeline -- o Docker executa AQUI.
 O notebook de EDA apenas LE as saidas desta etapa.
 """

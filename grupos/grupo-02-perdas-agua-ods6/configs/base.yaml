@@ -58,7 +58,7 @@ modelos:
   ridge:
     familia: linear_regularizada
     parametros:
-      alpha: [0.1, 1.0, 10.0, 100.0]
+      alpha: [0.1, 1.0, 10.0, 100.0, 300.0, 1000.0, 3000.0]  # 100 era o limite da grade
   random_forest:
     familia: ensemble_arvores
     parametros:

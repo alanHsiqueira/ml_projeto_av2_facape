@@ -70,6 +70,20 @@ def _metricas(y: pd.Series, predicao: np.ndarray) -> tuple[float, float]:
     )
 
 
+def _desvio(valores) -> float:
+    """Desvio-padrao amostral (ddof=1) entre folds, igual para todos os modelos.
+
+    O `std_test_*` do GridSearchCV usa ddof=0; por isso o desvio dos modelos da
+    grade e recalculado a partir da nota de cada fold com esta funcao.
+    """
+    return float(np.std(np.asarray(valores, dtype=float), ddof=1))
+
+
+def _notas_folds(cv_resultados: dict, nome: str, indice: int, n_splits: int) -> list[float]:
+    """Erro (positivo) de cada fold para o candidato `indice` da grade."""
+    return [-float(cv_resultados[f"split{k}_{nome}"][indice]) for k in range(n_splits)]
+
+
 def _resumo_baseline(
     X: pd.DataFrame, y: pd.Series, folds: list[tuple[np.ndarray, np.ndarray]]
 ) -> dict[str, float]:
@@ -92,32 +106,45 @@ def _resumo_baseline(
     return {
         "mae_treino_cv_pp": float(np.mean(treino_mae)),
         "mae_validacao_cv_pp": float(np.mean(validacao_mae)),
-        "desvio_mae_validacao_cv_pp": float(np.std(validacao_mae, ddof=1)),
+        "desvio_mae_validacao_cv_pp": _desvio(validacao_mae),
         "rmse_treino_cv_pp": float(np.mean(treino_rmse)),
         "rmse_validacao_cv_pp": float(np.mean(validacao_rmse)),
-        "desvio_rmse_validacao_cv_pp": float(np.std(validacao_rmse, ddof=1)),
+        "desvio_rmse_validacao_cv_pp": _desvio(validacao_rmse),
     }
 
 
-def _validar_runs(caminho: Path) -> bool:
-    """Valida o cabecalho e indica se o arquivo precisa ser criado."""
+CHAVE_RUN = ("modelo", "hiperparametros", "seed", "commit")
+
+
+def _ler_runs(caminho: Path) -> list[dict[str, str]]:
+    """Le as execucoes ja registradas, validando o cabecalho."""
     if not caminho.exists() or caminho.stat().st_size == 0:
-        return True
+        return []
     with caminho.open("r", newline="", encoding="utf-8") as arquivo:
-        cabecalho = next(csv.reader(arquivo), [])
-    if cabecalho != COLUNAS_RUNS:
-        raise ValueError(f"cabecalho inesperado em {caminho}: {cabecalho}")
-    return False
+        leitor = csv.DictReader(arquivo)
+        if leitor.fieldnames != COLUNAS_RUNS:
+            raise ValueError(f"cabecalho inesperado em {caminho}: {leitor.fieldnames}")
+        return list(leitor)
 
 
 def _registrar_runs(caminho: Path, linhas: list[dict[str, Any]]) -> None:
-    escrever_cabecalho = _validar_runs(caminho)
+    """Registra as execucoes sem duplicar.
+
+    Reexecutar o pipeline no mesmo commit, com o mesmo modelo, hiperparametros e
+    seed, substitui o registro anterior em vez de acrescentar uma copia. Execucoes
+    de commits ou configuracoes diferentes sao preservadas como historico.
+    """
+
+    def chave(linha: dict[str, Any]) -> tuple[str, ...]:
+        return tuple(str(linha[c]) for c in CHAVE_RUN)
+
+    novas = {chave(linha) for linha in linhas}
+    existentes = [linha for linha in _ler_runs(caminho) if chave(linha) not in novas]
     caminho.parent.mkdir(parents=True, exist_ok=True)
-    with caminho.open("a", newline="", encoding="utf-8") as arquivo:
+    with caminho.open("w", newline="", encoding="utf-8") as arquivo:
         writer = csv.DictWriter(arquivo, fieldnames=COLUNAS_RUNS, lineterminator="\n")
-        if escrever_cabecalho:
-            writer.writeheader()
-        writer.writerows(linhas)
+        writer.writeheader()
+        writer.writerows(existentes + linhas)
 
 
 def executar_modelagem(cfg: dict, raiz: Path, commit: str) -> pd.DataFrame:
@@ -225,13 +252,13 @@ def executar_modelagem(cfg: dict, raiz: Path, commit: str) -> pd.DataFrame:
             "hiperparametros": hiperparametros,
             "mae_treino_cv_pp": float(-cv_resultados["mean_train_mae"][indice]),
             "mae_validacao_cv_pp": float(-cv_resultados["mean_test_mae"][indice]),
-            "desvio_mae_validacao_cv_pp": float(
-                cv_resultados["std_test_mae"][indice]
+            "desvio_mae_validacao_cv_pp": _desvio(
+                _notas_folds(cv_resultados, "test_mae", indice, n_splits)
             ),
             "rmse_treino_cv_pp": float(-cv_resultados["mean_train_rmse"][indice]),
             "rmse_validacao_cv_pp": float(-cv_resultados["mean_test_rmse"][indice]),
-            "desvio_rmse_validacao_cv_pp": float(
-                cv_resultados["std_test_rmse"][indice]
+            "desvio_rmse_validacao_cv_pp": _desvio(
+                _notas_folds(cv_resultados, "test_rmse", indice, n_splits)
             ),
         }
         resultados.append(registro)
