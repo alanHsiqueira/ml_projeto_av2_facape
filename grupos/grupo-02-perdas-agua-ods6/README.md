@@ -2,7 +2,8 @@
 
 > Projeto AV2 de Machine Learning · FACAPE 2026.2  
 > Pasta: `grupos/grupo-02-perdas-agua-ods6` · E2: auditoria concluída, com ressalvas ·
-> E3: EDA e pipeline de preparação executáveis
+> E3: EDA e pipeline de preparação executáveis · E4: baseline e três famílias de
+> modelos com comparação preliminar
 
 ## Integrantes
 
@@ -141,10 +142,18 @@ a E5. O holdout de teste permanece intocado nesta etapa.
 
 Na CV interna de 3 folds, o Random Forest obteve o menor MAE preliminar
 (7,4729 p.p.; parâmetros: profundidade sem limite e folha mínima 2), ante
-8,0257 p.p. da persistência. O RMSE correspondente foi 12,0379 p.p. contra
-13,4386 p.p. da persistência. O KNN teve MAE de treino praticamente zero e
-MAE de validação de 9,5478 p.p., sinal de sobreajuste. Estes resultados não
-definem ainda o modelo final.
+8,0257 p.p. da persistência, um ganho de cerca de 0,55 p.p. ainda sem teste
+estatístico. O RMSE correspondente foi 12,0379 p.p. contra 13,4386 p.p. da
+persistência. O Random Forest tem MAE de treino de 3,13 p.p., bem abaixo do de
+validação: há sobreajuste, que a E5 deve medir com CV repetida.
+
+O Ridge (melhor `alpha` = 100, valor interior da grade 0,1–3.000) ficou atrás
+da persistência no MAE (8,5002 p.p.). O KNN (5 vizinhos, peso por distância)
+teve o pior MAE de validação, 9,5478 p.p. Seu MAE de treino é zero por
+construção: com peso por distância, cada município de treino é vizinho de si
+mesmo a distância zero; esse valor não mede sobreajuste. Estes resultados não
+definem ainda o modelo final. O desvio entre folds usa o desvio-padrão amostral
+(ddof = 1) para todos os modelos.
 
 O par 2023→2024 é tratado como exploratório:
 embora a fórmula do alvo seja a mesma, as notas metodológicas têm critérios de
@@ -191,6 +200,7 @@ grupo-02-perdas-agua-ods6/
 ├── src/
 │   ├── data/                 # auditoria (E2) e carga da base pareada (E3)
 │   ├── features/             # split e preparação sem vazamento (E3)
+│   ├── models/               # baseline e três famílias com busca interna (E4)
 │   └── pipeline.py           # ponto de entrada
 ├── notebooks/                # 01-eda-perdas-agua.ipynb (E3)
 ├── experiments/runs.csv
