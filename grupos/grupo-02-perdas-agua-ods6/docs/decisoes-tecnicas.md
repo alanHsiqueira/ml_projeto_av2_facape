@@ -6,10 +6,10 @@
 
 | Item | Decisão |
 |---|---|
-| Unidade de análise | Município brasileiro |
+| Unidade de análise | Município da Região Nordeste (9 UFs); PE+BA e RIDE Petrolina–Juazeiro como subgrupos (dicionário de dados, seção 2) |
 | Preditores | Indicadores de 2023 |
 | Variável-alvo | Percentual de perdas de água em 2024 (`IAG2013`) |
-| Amostra preparada | 1.458 municípios |
+| Amostra preparada | 1.458 municípios do Nordeste com IAG2013 válido em 2023 e 2024 |
 | Holdout | 20% da amostra: 292 municípios para teste e 1.166 para treinamento |
 | Semente aleatória | 42 |
 | Estratificação | Quintis do percentual de perdas de 2024 |
