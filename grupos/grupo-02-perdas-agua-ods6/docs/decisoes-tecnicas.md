@@ -1,98 +1,126 @@
 # Decisões Técnicas — G02
 
-> Registro das decisões que a banca vai perguntar. Formato curto: decisão,
-> alternativa rejeitada, evidência. As seções 1 (parcial) e 4 foram preenchidas
-> na E3; as demais são completadas na E4/E5.
+> Registro das decisões metodológicas do projeto de previsão de perdas de água na distribuição (ODS 6, meta 6.4). O documento identifica a decisão adotada, as alternativas rejeitadas e as evidências disponíveis. As decisões da E3 estão documentadas; os procedimentos de modelagem e inferência deverão ser confirmados nas entregas E4 e E5.
 
-## 1. Protocolo de validação (E5)
+## 1. Protocolo de validação
 
 | Item | Decisão |
-| ---- | ------- |
-| Split externo (holdout) | 20 % dos municípios (292 de 1.458), seed 42, estratificado por quintis do alvo de 2024 — implementado em `src/features/preparacao.py` (E3) |
-| Esquema de CV | KFold repetido 5 × 10 **dentro do treino** (`configs/base.yaml → validacao`); implementação na E5 |
-| Folds compartilhados entre modelos | sim (obrigatório) |
-| Transformações | dentro do `Pipeline`, `fit` só no treino (E3: `construir_preprocessador`) |
-| Ajuste de hiperparâmetros | a definir na E4 (CV interna de 3 folds sobre o treino; nunca no teste) |
-| Métrica de seleção | MAE (p.p.); RMSE secundária |
+|---|---|
+| Unidade de análise | Município brasileiro |
+| Preditores | Indicadores de 2023 |
+| Variável-alvo | Percentual de perdas de água em 2024 (`IAG2013`) |
+| Amostra preparada | 1.458 municípios |
+| Holdout | 20% da amostra: 292 municípios para teste e 1.166 para treinamento |
+| Semente aleatória | 42 |
+| Estratificação | Quintis do percentual de perdas de 2024 |
+| Validação cruzada E5 | `RepeatedKFold`, 5 folds × 10 repetições, com as mesmas partições para todos os modelos |
+| Ajuste de hiperparâmetros | Busca em grade com 3 folds internos |
+| Métrica principal | MAE, em pontos percentuais |
+| Métrica secundária | RMSE |
+| Baseline | Persistência do indicador `IAG2013` de 2023 |
 
-**Por que split por município e não por tempo:** só existe uma transição
-(2023 → 2024). O “tempo” já está embutido no desenho (preditores de `t`, alvo de
-`t+1`), então o holdout separa **municípios**: o modelo é testado em municípios
-que nunca viu. Não é validação em anos futuros (limitação registrada na E2).
+**Justificativa do holdout:** A estratificação por quintis busca preservar diferentes faixas de perdas na amostra de avaliação, especialmente os municípios com percentuais elevados. Como utiliza o alvo conhecido de 2024 para organizar a separação, esse procedimento representa uma avaliação retrospectiva, não uma situação prospectiva de implantação.
+
+**Ausência de validação temporal:** O estudo utiliza apenas uma transição anual, de 2023 para 2024. Portanto, a avaliação verifica a capacidade de generalização para municípios não utilizados no treinamento nessa transição, mas não comprova desempenho em anos posteriores.
+
+**Controle de vazamento:** As transformações dependentes dos dados, incluindo imputação, padronização, recorte de extremos e seleção de colunas, deverão ser ajustadas exclusivamente sobre as partições de treinamento de cada fold.
+
+**Validação aninhada:** Na E5, o ajuste de hiperparâmetros deverá ocorrer dentro de cada fold externo, preservando a separação entre seleção e avaliação de modelos. O holdout permanecerá reservado à avaliação final.
+
+**Representatividade:** É necessário documentar como a base municipal original foi reduzida aos 1.458 municípios utilizados na modelagem e verificar possíveis vieses decorrentes dessa seleção.
 
 ## 2. Modelos comparados
 
-| Família | Implementação | Justificativa | Hiperparâmetros testados |
-| ------- | ------------- | ------------- | ------------------------ |
-| baseline | persistência (IAG2013 de 2023) | referência da pergunta da E1 | — |
-| linear regularizada | Ridge | estima efeitos lineares e controla colinearidade | `alpha`: 0,1; 1; 10; 100 |
-| ensemble de árvores | RandomForestRegressor | captura relações não lineares e interações | `max_depth`: sem limite/10; `min_samples_leaf`: 2/5 |
-| distância | KNeighborsRegressor | referência local não paramétrica; exige escala | `n_neighbors`: 5/15/30; `weights`: uniforme/distância |
-
-Indicações da EDA para a E4 (ver `notebooks/01-eda-perdas-agua.ipynb`): linear
-**regularizado** por causa da colinearidade (fig. 5); árvores/ensembles lidam
-bem com caudas e ausências; kNN exige a padronização já feita.
+| Família | Modelo | Justificativa | Hiperparâmetros |
+|---|---|---|---|
+| Baseline | Persistência | Verificar se os modelos superam a previsão baseada no valor de 2023 | Sem ajuste |
+| Linear regularizada | `Ridge` | Controlar efeitos da colinearidade e modelar relações lineares | `alpha`: 0,1; 1; 10; 100 |
+| Ensemble de árvores | `RandomForestRegressor` | Capturar relações não lineares e interações | `max_depth`: sem limite/10; `min_samples_leaf`: 2/5 |
+| Distância | `KNeighborsRegressor` | Comparar com um método não paramétrico baseado em vizinhos | `n_neighbors`: 5/15/30; `weights`: uniforme/distância |
 
 ### Procedimento da E4
 
-- A busca em grade usa 3 folds (`configs/base.yaml → busca.cv_interna`), com
-  seed 42 e MAE como critério de seleção; RMSE é métrica secundária.
-- O pré-processamento fica dentro do `Pipeline` de cada modelo e é ajustado
-  novamente em cada fold. Só `data/processed/treino.csv` é carregado nesta
-  etapa; o holdout `teste.csv` não participa da busca nem dos resultados E4.
-- `experiments/runs.csv` mantém uma linha por modelo e execução. A tabela
-  `reports/tables/comparacao-modelos-preliminar.csv` é gerada pelo pipeline,
-  ordenada pelo MAE médio de validação.
-- Essas métricas são preliminares: a grade seleciona o melhor candidato nos
-  mesmos folds usados para resumir a busca. A comparação final será feita na
-  E5 com o protocolo de validação repetida.
+A busca em grade utiliza três folds de validação cruzada sobre a base de treinamento, com MAE como critério de seleção e RMSE como métrica secundária.
 
-## 3. Teste estatístico (E5)
+O pré-processamento permanece dentro do `Pipeline` de cada modelo e deve ser ajustado novamente em cada fold.
 
-- **Teste escolhido:** a definir na E5 — ver
-  [`docs/templates/tabela-teste-estatistico.md`](../../../docs/templates/tabela-teste-estatistico.md)
-- **Por que esse teste:** a definir na E5 (número de modelos, tipo de medida, pareamento)
-- **Correção múltipla:** a definir na E5
-- **Tamanho de efeito:** a definir na E5
-- **Intervalo de confiança:** a definir na E5 (método: bootstrap / t)
+Os experimentos são registrados em `experiments/runs.csv`, e a tabela `reports/tables/comparacao-modelos-preliminar.csv` é gerada automaticamente.
 
-## 4. Decisões de dados (E3)
+As métricas da E4 são preliminares, porque os mesmos folds participam da seleção dos melhores hiperparâmetros. A comparação final deve utilizar o protocolo de avaliação da E5.
 
-Todas implementadas em `src/data/carregar.py` e `src/features/preparacao.py`,
-parametrizadas em `configs/base.yaml` e executadas por `python -m src.pipeline`.
-As figuras citadas estão em `reports/figures/` e no notebook de EDA.
+## 3. Comparação e testes estatísticos (E5)
 
-| Decisão | Alternativa rejeitada | Evidência |
-| ------- | --------------------- | --------- |
-| **Split antes de qualquer `fit`**: treino 1.166 / teste 292, estratificado por quintis do alvo | split aleatório simples (pode desbalancear a cauda de perdas altas num teste de 292) | `reports/tables/preparacao-split.csv`; % acima de 40 %: base 42,8 / treino 43,0 / teste 42,1 |
-| Regra de exclusão por ausentes (> 20 %) medida **só no treino** | medir na base inteira (como na E2), o que deixa o teste influenciar a escolha de colunas | `reports/tables/preparacao-selecao-preditores.csv`: exclui IAG0005 (41,9 %) e IAG3002 (40,6 %), mesmo resultado da E2 |
-| “Não Calc.” → ausente (NaN), nunca zero | `fillna(0)`: zero é valor real para vários indicadores (ex.: 0 % de setorização) e criaria municípios falsos com “perda zero” | dicionário de dados, seção 4 |
-| **Imputação pela mediana do treino** | média (distorcida pelas caudas: 33 de 53 preditores com \|assimetria\| > 2); remover linhas (perde municípios de perda alta) | fig. 3 e 4; `preparacao-tratamento-preditores.csv` (coluna `valor_imputado_treino`) |
-| **Indicador binário de ausência** por coluna com NaN no treino (41 colunas extras) | só imputar (perde o sinal) | fig. 3: sem IAG3001 a perda mediana em 2024 é 54,6 % vs. 34,7 % com o dado; ausência concentrada em MA e SE |
-| **Winsorização P1–P99** com limites do treino (`RecortePercentil`) | remover outliers (amostra pequena: 28 linhas/preditor); `log` (há zeros e negativos, ex.: IAG2005 = −719) | fig. 4; limites e nº de valores recortados por coluna em `preparacao-tratamento-preditores.csv` |
-| **Padronização** (`StandardScaler`) após recorte e imputação | sem escala (indicadores em R$/empregado.ano dominariam modelos lineares regularizados e kNN) | fig. 4; checagem do notebook (seção 7): média 0 no treino, ≠ 0 no teste |
-| `alvo_t` (IAG2013 de 2023) sempre como preditor; identificadores, UF e prestador fora | usar UF como preditor no modelo principal | fig. 2 (r ≈ 0,78); fig. 6: UF entra só como análise de sensibilidade na E4 |
-| Manter os 20 pares extremos e os 54 saltos do treino na base | removê-los agora (decisão sobre o alvo que depende do resultado) | fig. 2: saltos = 4,6 % das linhas e ~27 % do erro da persistência; sensibilidade na E5 |
-| Diagnóstico de desbalanceamento com limites 30/40/50 % | escolher o limite de alerta para melhorar métrica | `preparacao-desbalanceamento-alvo.csv`: 64 / 43 / 30 % acima; sem reamostragem |
+**Situação:** procedimento ainda não concluído.
 
-## 5. Decisões descartadas (e por quê)
+A comparação utilizará os mesmos folds de validação externa para todos os modelos, permitindo calcular diferenças pareadas de MAE.
 
-- **Seleção de atributos por correlação neste notebook:** descartada; a
-  redundância (IAG2011 × IAG2012 = −1,00; IAG2010 × alvo de 2023 = −0,97) é real,
-  mas qualquer seleção que olhe o alvo precisa ocorrer **dentro da CV** (E4/E5)
-  para não vazar informação dos folds de validação.
-- **Validação temporal:** impossível com uma única transição anual; ver seção 1.
-- **Planilhas de informações (GTA/FN) como preditores:** fora da E3; se
-  entrarem depois, só as de 2023 (os campos de 2024 compõem o próprio alvo).
+A seleção do teste estatístico deverá considerar que os folds repetidos compartilham observações e, portanto, não são independentes.
 
-## 6. Riscos residuais
+Como possibilidade, será avaliado o teste t pareado corrigido de Nadeau–Bengio para comparações previamente definidas. Para a comparação de três ou mais modelos, será discutida a adequação de Friedman e de seus pós-testes, conforme os requisitos do professor e as limitações de utilizar folds correlacionados de uma única base.
 
-- Uma única transição anual e critério de não cálculo diferente em 2023: o
-  resultado não vale como previsão para anos futuros.
-- Os valores implausíveis podem ser erros de informação; a winsorização limita o
-  impacto, mas não corrige o dado. Os saltos no alvo podem ser mudança de
-  informação, não de operação, e dominam o erro.
-- Piauí sub-representado (17 municípios): nenhuma conclusão vale para essa UF.
-- 41 indicadores de ausência são em parte redundantes (11 indicadores faltam
-  juntos para os mesmos 21 municípios do treino, 1,8 %); a E4 pode desligá-los
-  (`indicador_ausencia: false`) como sensibilidade.
+Ainda será necessário definir e justificar:
+
+- Hipótese nula e teste estatístico.
+- Correção para múltiplas comparações.
+- Intervalos de confiança de 95%.
+- Tamanho de efeito, preferencialmente expresso como diferença de MAE em pontos percentuais.
+- Relevância prática das diferenças observadas.
+
+A conclusão não deverá se basear exclusivamente no menor MAE ou no p-valor. Também serão considerados a magnitude do ganho, a incerteza, a simplicidade e a interpretabilidade dos modelos.
+
+## 4. Decisões sobre preparação dos dados (E3)
+
+| Decisão | Justificativa e evidência |
+|---|---|
+| Split antes do ajuste das transformações | Evita utilizar informações do teste para preparar os modelos. A base foi separada em 1.166 municípios de treino e 292 de teste. |
+| Exclusão de preditores com mais de 20% de ausências | No treino inicial, `IAG0005` apresentou 41,9% e `IAG3002`, 40,6% de ausências. A seleção deverá ser refeita dentro dos folds, quando baseada nos dados de cada partição. |
+| `Não Calc.` convertido para `NaN` | Impede que valores não calculados sejam interpretados incorretamente como zero. |
+| Imputação pela mediana | Reduz a influência de distribuições assimétricas. Segundo a EDA, 33 dos 53 preditores apresentam assimetria absoluta superior a 2. |
+| Indicadores binários de ausência | Preservam informações sobre padrões de dados ausentes. Foram registrados 41 indicadores adicionais no conjunto de treinamento inicial. |
+| Winsorização P1–P99 | Limita a influência de valores extremos nos preditores, utilizando limites calculados exclusivamente no treino. |
+| Padronização com `StandardScaler` | Evita que variáveis de grande escala dominem os modelos Ridge e KNN. |
+| `IAG2013` de 2023 como preditor | Permite aproveitar o histórico das perdas, cuja correlação com o alvo de 2024 foi relatada como aproximadamente 0,78. |
+| Exclusão de identificadores, UF e prestador do modelo principal | Evita utilizar identificadores como atributos preditivos. UF poderá ser avaliada em análise de sensibilidade. |
+| Manutenção de valores extremos do alvo | Evita excluir casos difíceis com base no resultado que se pretende prever. |
+| Diagnóstico dos limites de 30%, 40% e 50% | Permite caracterizar municípios com diferentes faixas de perdas, sem transformar o problema principal de regressão em classificação. |
+
+### Evidências do pré-processamento
+
+De acordo com os resultados registrados pela equipe:
+
+- Proporção de municípios com perdas superiores a 40%: 42,8% na base, 43,0% no treino e 42,1% no teste.
+- Ausência do indicador `IAG3001`: mediana de perdas de 54,6%, contra 34,7% quando esse indicador está disponível.
+- Foram preservados 20 pares extremos e 54 saltos no treinamento.
+- Os saltos correspondem a aproximadamente 4,6% das observações e a cerca de 27% do erro do baseline de persistência.
+
+Esses resultados devem permanecer vinculados aos gráficos, tabelas e scripts que os produziram, evitando transcrição manual de números sem correspondência com a execução.
+
+## 5. Decisões descartadas e análises de sensibilidade
+
+**Seleção de atributos baseada na correlação com o alvo fora da CV:** descartada para evitar vazamento de informação. A EDA identificou correlação próxima de −1,00 entre `IAG2011` e `IAG2012`, além de aproximadamente −0,97 entre `IAG2010` e o alvo de 2023. Essas relações também devem ser examinadas à luz das fórmulas oficiais dos indicadores.
+
+**Validação em anos futuros:** não realizada, devido à disponibilidade de apenas uma transição anual na base preparada.
+
+**UF como atributo preditor:** não incluída no modelo principal. Poderá ser testada em análise de sensibilidade, com atenção às diferenças regionais.
+
+**Indicadores técnicos e financeiros de 2024 como preditores:** descartados para evitar utilizar informações do ano do desfecho. A inclusão de novas variáveis deve priorizar informações disponíveis até 2023.
+
+**Indicadores binários de ausência:** sua contribuição poderá ser avaliada por meio da comparação dos modelos com e sem esses indicadores.
+
+## 6. Riscos e limitações
+
+**Limitação temporal:** o estudo utiliza apenas a transição 2023–2024. Não existem evidências suficientes para afirmar que o mesmo desempenho será obtido em anos futuros.
+
+**Viés de seleção:** a amostra final possui 1.458 municípios. É necessário documentar os critérios que levaram à exclusão ou ausência dos demais municípios e discutir o impacto disso na generalização.
+
+**Qualidade das informações:** valores extremos podem representar erros de preenchimento, diferenças metodológicas ou mudanças operacionais. A winsorização reduz sua influência, mas não resolve a origem dessas inconsistências.
+
+**Desigualdade regional:** o conjunto preparado apresenta apenas 17 municípios do Piauí, limitando conclusões específicas sobre esse estado.
+
+**Dependência estatística:** folds repetidos utilizam observações compartilhadas; essa dependência precisa ser considerada nos testes e intervalos de confiança.
+
+**Interpretação dos resultados:** a previsão deve ser utilizada para apoiar a priorização de avaliações técnicas. O modelo não identifica, por si só, a causa das perdas e não deve determinar automaticamente intervenções ou investimentos.
+
+**Critério de alerta:** um possível limite de 40% de perdas permanece preliminar e deverá ser justificado de acordo com a finalidade operacional e os custos de erros.
+
+A escolha final do modelo será baseada não apenas em desempenho numérico, mas também na confiabilidade da avaliação estatística, na interpretabilidade e na possibilidade de apoiar decisões de gestão do abastecimento de água.
