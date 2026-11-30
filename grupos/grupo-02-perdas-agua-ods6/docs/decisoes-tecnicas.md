@@ -8,6 +8,7 @@
 
 | Item | Decisão |
 | ---- | ------- |
+| Recorte e unidade | Município da Região Nordeste (9 UFs): 1.458 pares 2023 → 2024 com IAG2013 válido nos dois anos; PE+BA e RIDE Petrolina–Juazeiro como subgrupos (dicionário de dados, seção 2) |
 | Split externo (holdout) | 20 % dos municípios (292 de 1.458), seed 42, estratificado por quintis do alvo de 2024 — implementado em `src/features/preparacao.py` (E3) |
 | Esquema de CV | KFold repetido 5 × 10 **dentro do treino** (`configs/base.yaml → validacao`); implementação na E5 |
 | Folds compartilhados entre modelos | sim (obrigatório) |
