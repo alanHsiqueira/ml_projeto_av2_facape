@@ -99,8 +99,11 @@ da Região Nordeste com observações comparáveis nos dois anos?
   declaração geral se aplique a elas. Não redistribuir arquivos originais ou
   bases derivadas até esclarecer os termos; a ressalva está documentada no
   dicionário de dados.
-- **Volume observado:** 5.241 municípios na aba-alvo de 2023 e 5.144 em 2024;
-  4.574 pares preliminares. A base de 2023 contém 55 indicadores distintos.
+- **Volume observado:** no recorte **Nordeste**, 1.668 municípios no arquivo de
+  2023 e **1.458 pares válidos** 2023 → 2024 (IAG2013 numérico e entre 0 e 100%
+  nos dois anos). A base de 2023 contém 55 indicadores distintos, 52 deles
+  candidatos a preditor. Para comparação, o Brasil tem 5.241 municípios em 2023,
+  5.144 em 2024 e 4.575 pares válidos (`reports/tables/cobertura-recortes.csv`).
 - **Risco de LGPD:** a auditoria inicial não identificou dados de pessoa
   natural nas planilhas municipais. Manter a análise agregada, excluir campos
   identificadores dos preditores e reavaliar se outras fontes forem combinadas.
