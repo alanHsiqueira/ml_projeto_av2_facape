@@ -1,6 +1,6 @@
 # Decisões Técnicas — G02
 
-> Registro das decisões metodológicas do projeto de previsão de perdas de água na distribuição (ODS 6, meta 6.4). O documento identifica a decisão adotada, as alternativas rejeitadas e as evidências disponíveis. Seções 1 e 3: protocolo e comparação estatística (E5); seção 2: modelos (E4); seção 4: preparação (E3). Todos os números das seções 1 e 3 vêm de `reports/tables/` e são gerados por `python -m src.pipeline`.
+> Registro das decisões metodológicas do projeto de previsão de perdas de água na distribuição (ODS 6, meta 6.4). O documento identifica a decisão adotada, as alternativas rejeitadas e as evidências disponíveis. Seções 1 e 3: protocolo e comparação estatística (E5); seções 3.5 e 3.6: confirmação no holdout e análise de erros (E6); seção 2: modelos (E4); seção 4: preparação (E3). Todos os números das seções 1 e 3 vêm de `reports/tables/` e são gerados por `python -m src.pipeline`.
 
 ## 1. Protocolo de validação
 
@@ -10,7 +10,7 @@
 | Preditores | Indicadores de 2023 |
 | Variável-alvo | Percentual de perdas de água em 2024 (`IAG2013`) |
 | Amostra preparada | 1.458 municípios do Nordeste com IAG2013 válido em 2023 e 2024 |
-| Holdout | 20% da amostra: 292 municípios para teste e 1.166 para treinamento |
+| Holdout | 20% da amostra: 292 municípios para teste e 1.166 para treinamento. Intocado até a E5; usado uma única vez na E6 para confirmar o campeão (seção 3.5) |
 | Semente aleatória | 42 |
 | Estratificação | Quintis do percentual de perdas de 2024 |
 | Validação cruzada E5 | `RepeatedKFold`, 5 folds × 10 repetições (seed 42) **sobre o treino**: 50 folds externos, os mesmos para todos os modelos. Cada fold externo tem ~933 municípios de ajuste e ~233 de validação |
@@ -111,6 +111,45 @@ O campeão é o **Random Forest** e o segundo é a **persistência** (repetir a 
 - Há só uma transição anual (2023 → 2024): nada aqui mede o desempenho em 2025.
 - O ganho medido na CV por município é otimista para UFs ou prestadores não vistos (seção 3.3).
 - Os subgrupos usam a média das previsões fora do fold nas 10 repetições. Por isso o MAE do Nordeste nessa tabela (7,34) difere um pouco da média por fold (7,45).
+
+### 3.5 Confirmação única no holdout (E6)
+
+**Regras fixadas antes de abrir o teste** (`configs/base.yaml → final`; código em `src/evaluation/holdout.py`):
+
+- o modelo avaliado é o campeão da E5 (Random Forest), sempre comparado à persistência. Ridge e KNN não são avaliados no teste, porque nenhum deles seria escolhido;
+- os hiperparâmetros são escolhidos por `GridSearchCV` com 3 folds **só no treino**, e o `Pipeline` inteiro é reajustado nos 1.166 municípios de treino. O teste (292 municípios) só recebe `predict`;
+- nada do que aparece no teste volta para a escolha de modelo, de grade ou de limite. Rodar o pipeline de novo reproduz o mesmo número, mas não é uma “segunda tentativa”;
+- IC 95% por bootstrap de municípios (2.000 reamostragens), com o mesmo gerador para cada recorte.
+
+**Resultado** (`reports/tables/holdout-metricas.csv`, figura `figura-e6-01-holdout.png`):
+
+| Modelo | MAE (p.p.) [IC 95%] | RMSE (p.p.) | R² |
+|---|---|---|---|
+| Random Forest (folha mínima 2, sem limite de profundidade) | **8,46** [7,26; 9,75] | 13,70 | 0,52 |
+| Persistência | 9,04 [7,71; 10,51] | 15,38 | 0,40 |
+| Diferença (RF − persistência) | **−0,58** [−1,40; +0,19] | | |
+
+- **O ganho tem o mesmo tamanho da CV (0,58 p.p.), mas o holdout sozinho não o confirma:** o IC da diferença cruza o zero. Com 292 municípios, o teste tem pouco poder para detectar um efeito desse tamanho. A leitura correta é “consistente com a E5, sem evidência adicional forte”, e não “o modelo foi confirmado”.
+- O erro absoluto no teste é maior que na CV para os dois modelos (persistência: 9,04 contra 8,03 p.p.). Isso não indica sobreajuste, porque o baseline não ajusta nada e piorou na mesma proporção. Os 292 municípios do teste simplesmente variaram mais entre 2023 e 2024: mesmo sem os saltos acima de 30 p.p., a persistência erra 7,13 p.p. no teste e 6,15 no treino. Os saltos não explicam a diferença (3,8% dos municípios do teste e 4,6% do treino).
+- **Alerta de 40%** (`holdout-alerta-limites.csv`): o RF deixa de alertar 17 dos 123 municípios acima do limite, contra 21 da persistência (sensibilidade 0,86 contra 0,83), com 24 alarmes falsos contra 21. **No limite de 50% a vantagem se inverte** (29 contra 23 não alertados): o RF puxa previsões extremas para o meio da distribuição.
+- **Subgrupos** (`holdout-subgrupos.csv`): em PE+BA (114 municípios) o RF erra 1,39 p.p. a menos [−2,59; −0,36], o que contraria a E5, onde PE+BA não mostrava ganho. Os dois resultados vêm de amostras pequenas e de municípios diferentes, então o grupo não toma nenhum dos dois como definitivo. No RN (31) o RF é **pior** que a persistência (+2,82 [1,18; 4,50]). PI (5), SE (17), AL (16) e a RIDE (2) têm amostra pequena demais para conclusões.
+- A busca no treino completo escolheu folha mínima 2. Na E5 o valor mais escolhido entre os folds foi 5 (40/50). As duas opções têm MAE de CV muito próximo, e a escolha não muda a conclusão.
+
+### 3.6 Análise de erros (E6)
+
+Os 10 maiores erros absolutos do RF no teste estão em `reports/tables/holdout-maiores-erros.csv`. Os três maiores:
+
+| Município | Perda 2023 → 2024 | Previsão RF | Erro RF | Erro persistência | Leitura |
+|---|---|---|---|---|---|
+| Santo André/PB | 11,5% → 99,97% | 18,4% | +81,5 p.p. | +88,5 p.p. | Perda de ~100% significa que quase nenhuma água produzida foi consumida. É fisicamente implausível para um sistema em operação e é mais provável que seja erro de preenchimento do volume consumido ou faturado em 2024 |
+| Riacho dos Cavalos/PB | 0% → 100% | 24,4% | +75,6 p.p. | +100 p.p. | Já sinalizado na auditoria da E2 (dicionário, seção 6) como par implausível. Os dois extremos são suspeitos |
+| Dom Pedro/MA | 79,8% → 6,7% | 79,2% | −72,5 p.p. | −73,0 p.p. | Queda de 73 p.p. em um ano. Pode ser uma obra real, mas é mais provável que seja uma mudança na medição ou no preenchimento. O RF segue a perda de 2023, como a persistência |
+
+**O que os erros ensinam:**
+
+1. Os maiores erros vêm de **saltos entre os anos** que nenhum indicador de 2023 antecipa. Neles o RF erra quase o mesmo que a persistência. O modelo não detecta mudanças abruptas, e essas mudanças são justamente os casos em que um dado autodeclarado tem mais chance de estar errado.
+2. Em alguns casos o RF erra **mais** que a persistência (Zabelê/PB, Extremoz/RN, Caririaçu/CE, Vera Mendes/PI: 6 dos 10 maiores erros). Ele puxa a previsão para a média do Nordeste quando os indicadores parecem com os de municípios de perda média. O mesmo efeito explica a perda de sensibilidade no limite de 50%.
+3. **Consequência para o uso:** antes de usar a previsão, a equipe deve conferir os municípios em que o valor informado de 2024 difere mais de 30 p.p. do de 2023. Esses casos pedem verificação do dado e não uma previsão de perda.
 
 ## 4. Decisões sobre preparação dos dados (E3)
 
