@@ -3,10 +3,12 @@
 .venv
 __pycache__
 *.pyc
+*.log
 data/raw
 data/processed
 notebooks/.ipynb_checkpoints
 reports/figures
+reports/environment.json
 article/*.aux
 article/*.log
 article/*.pdf

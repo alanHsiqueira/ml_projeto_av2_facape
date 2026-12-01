@@ -5,7 +5,7 @@ data/raw/*
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
-reports/environment.json
+# reports/environment.json É versionado (E6): registra versões e o commit da execução
 
 # modelos serializados
 *.pkl
