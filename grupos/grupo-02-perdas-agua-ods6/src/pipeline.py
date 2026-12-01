@@ -3,16 +3,17 @@
 
 Uso:
     python -m src.pipeline --config configs/base.yaml
-    python -m src.pipeline --config configs/base.yaml --etapa preparacao
+    python -m src.pipeline --config configs/base.yaml --etapa avaliacao
 
 Contrato deste esqueleto:
   1. le a configuracao YAML em `configs/base.yaml`;
   2. valida o ambiente e registra `reports/environment.json`;
-  3. executa as etapas em ordem: dados -> features -> modelos -> avaliacao;
+  3. executa as etapas em ordem:
+     download -> dados -> features -> modelos -> avaliacao -> final;
   4. grava tabelas em `reports/tables/` e figuras em `reports/figures/`.
 
-Estado: `dados` e `features` (E3), `modelos` (E4) e `avaliacao` (E5)
-implementadas.
+Estado: `download` e `final` (E6), `dados` e `features` (E3), `modelos` (E4) e
+`avaliacao` (E5) implementadas. E o comando que o Docker executa.
 Nao crie um `notebook` paralelo com a logica do pipeline -- o Docker executa AQUI.
 O notebook de EDA apenas LE as saidas desta etapa.
 """
@@ -25,6 +26,7 @@ import platform
 import random
 import subprocess
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -60,7 +62,13 @@ def fixar_sementes(seed: int) -> None:
 
 def versao_git() -> str:
     """Hash curto do commit; sufixo `+modificado` se a pasta do grupo tem
-    alteracoes nao commitadas (o resultado nao corresponde so ao commit)."""
+    alteracoes nao commitadas (o resultado nao corresponde so ao commit).
+
+    Dentro do container nao ha `.git`: o hash vem da variavel `GIT_COMMIT`,
+    gravada na imagem por `docker build --build-arg GIT_COMMIT=...`.
+    """
+    if not _dentro_de_repositorio():
+        return os.environ.get("GIT_COMMIT") or "sem-git"
     try:
         def git(*args: str) -> str:
             return subprocess.run(
@@ -74,6 +82,10 @@ def versao_git() -> str:
         return f"{commit}+modificado" if sujo else commit
     except (OSError, subprocess.SubprocessError):
         return "sem-git"
+
+
+def _dentro_de_repositorio() -> bool:
+    return any((p / ".git").exists() for p in (RAIZ, *RAIZ.parents))
 
 
 def registrar_ambiente(cfg: dict, destino: Path) -> None:
@@ -97,6 +109,8 @@ def registrar_ambiente(cfg: dict, destino: Path) -> None:
                 "commit": versao_git(),
                 "python": platform.python_version(),
                 "plataforma": platform.platform(),
+                "execucao": os.environ.get("EXECUCAO", "local"),
+                "cpus": os.cpu_count(),
                 "seed": cfg.get("project", {}).get("seed"),
                 "grupo": cfg.get("project", {}).get("grupo"),
                 "pacotes": versoes,
@@ -126,6 +140,17 @@ def _requirements() -> list[str]:
 def _csv(df, caminho: Path) -> None:
     """CSV com fim de linha LF (evita diff falso entre Windows e Linux)."""
     df.to_csv(caminho, index=False, lineterminator="\n")
+
+
+def etapa_download(cfg: dict) -> None:
+    """Garante os XLSX oficiais em data/raw/, baixando e conferindo o SHA-256.
+
+    Se os arquivos ja estao la (download manual ou volume montado), so confere o
+    hash. Os dados brutos nunca entram no Git nem na imagem Docker.
+    """
+    from src.data.baixar import garantir_dados_brutos
+
+    garantir_dados_brutos(cfg, RAIZ)
 
 
 def etapa_dados(cfg: dict) -> None:
@@ -262,12 +287,22 @@ def etapa_avaliacao(cfg: dict) -> None:
     executar_avaliacao(cfg, RAIZ, versao_git())
 
 
+def etapa_final(cfg: dict) -> None:
+    """Confirmacao unica do modelo escolhido na E5 no holdout de teste (E6)."""
+    from src.evaluation.holdout import executar_holdout
+
+    executar_holdout(cfg, RAIZ, versao_git())
+
+
 ETAPAS = {
+    "download": etapa_download,
     "dados": etapa_dados,
     "features": etapa_features,
     "modelos": etapa_modelos,
     "avaliacao": etapa_avaliacao,
+    "final": etapa_final,
 }
+ORDEM = ["download", "dados", "features", "modelos", "avaliacao", "final"]
 
 
 # ---------------------------------------------------------------------- main
@@ -301,11 +336,14 @@ def main(argv: list[str] | None = None) -> int:
         print("[pipeline] ambiente registrado; etapas nao executadas")
         return 0
 
-    ordem = [args.etapa] if args.etapa else ["dados", "features", "modelos", "avaliacao"]
+    ordem = [args.etapa] if args.etapa else ORDEM
+    inicio = time.perf_counter()
     for nome in ordem:
+        t0 = time.perf_counter()
         print(f"[pipeline] etapa: {nome}")
         ETAPAS[nome](cfg)
-    print("[pipeline] concluido")
+        print(f"[pipeline] etapa {nome} concluida em {time.perf_counter() - t0:.0f} s")
+    print(f"[pipeline] concluido em {time.perf_counter() - inicio:.0f} s")
     return 0
 
 
