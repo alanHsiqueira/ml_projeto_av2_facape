@@ -15,7 +15,3 @@ openpyxl==3.1.5
 nbformat==5.10.4
 nbclient==0.10.2
 ipykernel==7.1.0
-# slides da apresentação gerados por script (E7: src/evaluation/slides.py)
-python-pptx==1.0.2
-lxml==6.2.1
-XlsxWriter==3.3.5

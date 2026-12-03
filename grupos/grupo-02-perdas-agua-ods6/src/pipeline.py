@@ -295,18 +295,15 @@ def etapa_final(cfg: dict) -> None:
 
 
 def etapa_artigo(cfg: dict) -> None:
-    """Tabelas e numeros do artigo (E7) e os slides, a partir de reports/tables/.
+    """Tabelas e numeros do artigo (E7), a partir de reports/tables/.
 
     Nao ajusta nada: so formata o que as etapas anteriores mediram. O artigo
-    (`article/artigo.tex`) faz `input{}` dos .tex gerados aqui, e os slides
-    (`slides/apresentacao-g02.pptx`) leem as mesmas tabelas e figuras.
+    (`article/artigo.tex`) faz `input{}` dos .tex gerados aqui.
     """
     from src.evaluation.artigo import gerar_artigo
-    from src.evaluation.slides import gerar_slides
 
     for caminho in gerar_artigo(cfg, RAIZ):
         print(f"[artigo] {caminho.relative_to(RAIZ).as_posix()}")
-    print(f"[artigo] {gerar_slides(cfg, RAIZ).relative_to(RAIZ).as_posix()}")
 
 
 ETAPAS = {

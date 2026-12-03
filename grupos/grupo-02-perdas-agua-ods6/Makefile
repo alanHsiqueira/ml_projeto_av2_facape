@@ -12,7 +12,7 @@ help:
 	@echo "make setup         - cria .venv e instala requirements"
 	@echo "make pipeline      - executa o pipeline completo (local, ~5 min)"
 	@echo "make eda           - executa o notebook de EDA (depois do pipeline)"
-	@echo "make artigo        - regenera tabelas/numeros do artigo e os slides (rapido)"
+	@echo "make artigo        - regenera tabelas/numeros do artigo (rapido)"
 	@echo "make pdf           - compila article/artigo.tex (latexmk local ou Docker TeX Live)"
 	@echo "make docker-build  - constroi a imagem (grava o hash do commit)"
 	@echo "make docker        - docker run --rm: pipeline em ambiente limpo"

@@ -1,9 +1,8 @@
 # G02 — Previsão de perdas de água em municípios do Nordeste
 
 > Projeto AV2 de Machine Learning · FACAPE 2026.2 · ODS 6, meta 6.4  
-> Pasta: `grupos/grupo-02-perdas-agua-ods6` · Entrega atual: **E7** (artigo e
-> slides: [`article/artigo.tex`](article/artigo.tex) e
-> [`slides/apresentacao-g02.pptx`](slides/apresentacao-g02.pptx))
+> Pasta: `grupos/grupo-02-perdas-agua-ods6` · Entrega atual: **E7** (artigo:
+> [`article/artigo.tex`](article/artigo.tex))
 
 ## Resumo executivo
 
@@ -141,9 +140,9 @@ python -c "import nbformat; from nbclient import NotebookClient; p='notebooks/01
 | `modelos` | Baseline e três famílias com busca em grade (comparação preliminar da E4) | `comparacao-modelos-preliminar.csv`, `experiments/runs.csv` |
 | `avaliacao` | CV 5×10 aninhada, Friedman, Wilcoxon/Holm, t de Nadeau–Bengio, IC, subgrupos e importância | `cv-repetida-*.csv`, `teste-*.csv`, `figura-e5-*.png` |
 | `final` | Confirmação **única** do campeão no holdout de teste | `holdout-*.csv`, `figura-e6-01-holdout.png` |
-| `artigo` | Formata as tabelas e os números do artigo e gera os slides, só a partir de `reports/tables/` e `reports/figures/` (não ajusta nada) | `reports/tables/artigo-*.tex`, `slides/apresentacao-g02.pptx` |
+| `artigo` | Formata as tabelas e os números do artigo, só a partir de `reports/tables/` e `reports/figures/` (não ajusta nada) | `reports/tables/artigo-*.tex` |
 
-### Artigo e slides (E7)
+### Artigo (E7)
 
 - **Artigo:** [`article/artigo.tex`](article/artigo.tex) (IMRaD, 8 páginas, 20
   referências em [`referencias.bib`](article/referencias.bib)). Nenhum número
@@ -154,13 +153,7 @@ python -c "import nbformat; from nbclient import NotebookClient; p='notebooks/01
   imagem Docker `texlive/texlive`. Sem `make`:
   `cd article && latexmk -pdf artigo.tex`. O PDF compilado fica em
   [`article/artigo.pdf`](article/artigo.pdf).
-- **Slides:** [`slides/apresentacao-g02.pptx`](slides/apresentacao-g02.pptx),
-  10 slides com notas do apresentador, no roteiro ODS/decisão → dados → método
-  → resultados com IC → interpretação → limitações → demo do `docker run` →
-  o que faríamos diferente. O arquivo é gerado por
-  [`src/evaluation/slides.py`](src/evaluation/slides.py). Ajustes de texto
-  devem ser feitos no script, para não se perderem na próxima execução.
-- Para regenerar só o artigo e os slides, sem rodar os modelos de novo:
+- Para regenerar só as tabelas e os números do artigo, sem rodar os modelos de novo:
   `python -m src.pipeline --etapa artigo` (≈ 3 s).
 
 **Reprodutibilidade:** a semente 42 (`configs/base.yaml → project.seed`) é
@@ -285,7 +278,7 @@ a persistência.
 | E3 | Código de carga e preparação, notebook de EDA, rascunho das justificativas | Claude | Pipeline executado do zero; auditoria da E2 reexecutada e reproduzida; hashes conferidos |
 | E5 | `src/evaluation/`, seção 3 de `docs/decisoes-tecnicas.md` | Claude | Funções estatísticas testadas com dados sintéticos; duas execuções idênticas; números conferidos com as tabelas |
 | E6 | `src/data/baixar.py`, `src/evaluation/holdout.py`, Dockerfile/compose/Makefile, seções 3.5–3.6 de `docs/decisoes-tecnicas.md` e este README | Claude | Download conferido pelo SHA-256 da E2; pipeline completo executado no Windows e no container Linux com tabelas idênticas às da E5; afirmações sobre o holdout conferidas com as tabelas (uma afirmação errada foi corrigida na revisão) |
-| E7 | `src/evaluation/artigo.py`, `src/evaluation/slides.py`, texto de `article/artigo.tex` e `referencias.bib` | Claude | Números do texto e das tabelas gerados das tabelas do pipeline (nenhum digitado); artigo compilado sem avisos no TeX Live; os dados bibliográficos das referências devem ser conferidos pelo grupo; pipeline completo executado de novo no container |
+| E7 | `src/evaluation/artigo.py`, texto de `article/artigo.tex` e `referencias.bib` | Claude | Números do texto e das tabelas gerados das tabelas do pipeline (nenhum digitado); artigo compilado sem avisos no TeX Live; os dados bibliográficos das referências devem ser conferidos pelo grupo; pipeline completo executado de novo no container |
 
 O grupo é responsável por revisar as decisões metodológicas, em especial o
 mínimo relevante de 1 p.p. e o limite de alerta.
@@ -317,7 +310,7 @@ grupo-02-perdas-agua-ods6/
 │   ├── environment.json       # versões, plataforma e commit da última execução
 │   └── reproducao-docker.txt  # log do docker run em ambiente limpo
 ├── article/                   # artigo.tex (IMRaD), referencias.bib e artigo.pdf (E7)
-├── slides/                    # apresentacao-g02.pptx, gerado pela etapa artigo (E7)
+├── slides/                    # slides da apresentação (E7)
 └── docs/
     ├── proposta.md            # E1: ODS, pergunta, decisão e riscos
     ├── dicionario-de-dados.md # E2: fonte, licença, variáveis e qualidade
