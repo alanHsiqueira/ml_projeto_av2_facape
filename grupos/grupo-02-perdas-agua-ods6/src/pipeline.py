@@ -9,10 +9,10 @@ Contrato deste esqueleto:
   1. le a configuracao YAML em `configs/base.yaml`;
   2. valida o ambiente e registra `reports/environment.json`;
   3. executa as etapas em ordem:
-     download -> dados -> features -> modelos -> avaliacao -> final;
+     download -> dados -> features -> modelos -> avaliacao -> final -> artigo;
   4. grava tabelas em `reports/tables/` e figuras em `reports/figures/`.
 
-Estado: `download` e `final` (E6), `dados` e `features` (E3), `modelos` (E4) e
+Estado: `artigo` (E7), `download` e `final` (E6), `dados` e `features` (E3), `modelos` (E4) e
 `avaliacao` (E5) implementadas. E o comando que o Docker executa.
 Nao crie um `notebook` paralelo com a logica do pipeline -- o Docker executa AQUI.
 O notebook de EDA apenas LE as saidas desta etapa.
@@ -294,6 +294,21 @@ def etapa_final(cfg: dict) -> None:
     executar_holdout(cfg, RAIZ, versao_git())
 
 
+def etapa_artigo(cfg: dict) -> None:
+    """Tabelas e numeros do artigo (E7) e os slides, a partir de reports/tables/.
+
+    Nao ajusta nada: so formata o que as etapas anteriores mediram. O artigo
+    (`article/artigo.tex`) faz `input{}` dos .tex gerados aqui, e os slides
+    (`slides/apresentacao-g02.pptx`) leem as mesmas tabelas e figuras.
+    """
+    from src.evaluation.artigo import gerar_artigo
+    from src.evaluation.slides import gerar_slides
+
+    for caminho in gerar_artigo(cfg, RAIZ):
+        print(f"[artigo] {caminho.relative_to(RAIZ).as_posix()}")
+    print(f"[artigo] {gerar_slides(cfg, RAIZ).relative_to(RAIZ).as_posix()}")
+
+
 ETAPAS = {
     "download": etapa_download,
     "dados": etapa_dados,
@@ -301,8 +316,9 @@ ETAPAS = {
     "modelos": etapa_modelos,
     "avaliacao": etapa_avaliacao,
     "final": etapa_final,
+    "artigo": etapa_artigo,
 }
-ORDEM = ["download", "dados", "features", "modelos", "avaliacao", "final"]
+ORDEM = ["download", "dados", "features", "modelos", "avaliacao", "final", "artigo"]
 
 
 # ---------------------------------------------------------------------- main
