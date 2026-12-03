@@ -155,7 +155,7 @@ python -c "import nbformat; from nbclient import NotebookClient; p='notebooks/01
   `cd article && latexmk -pdf artigo.tex`. O PDF compilado fica em
   [`article/artigo.pdf`](article/artigo.pdf).
 - **Slides:** [`slides/apresentacao-g02.pptx`](slides/apresentacao-g02.pptx),
-  10 slides com notas do apresentador, no roteiro ODS/decisão → dados → método
+  11 slides com notas do apresentador (gráficos desenhados no próprio PowerPoint, um recado por slide), no roteiro ODS/decisão → dados → método
   → resultados com IC → interpretação → limitações → demo do `docker run` →
   o que faríamos diferente. O arquivo é gerado por
   [`src/evaluation/slides.py`](src/evaluation/slides.py). Ajustes de texto
