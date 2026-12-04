@@ -1,8 +1,9 @@
 # G02 — Previsão de perdas de água em municípios do Nordeste
 
 > Projeto AV2 de Machine Learning · FACAPE 2026.2 · ODS 6, meta 6.4  
-> Pasta: `grupos/grupo-02-perdas-agua-ods6` · Entrega atual: **E7** (artigo:
-> [`article/artigo.tex`](article/artigo.tex))
+> Pasta: `grupos/grupo-02-perdas-agua-ods6` · Entrega atual: **E7** (artigo e
+> slides: [`article/artigo.tex`](article/artigo.tex) e
+> [`slides/apresentacao-g02.pptx`](slides/apresentacao-g02.pptx))
 
 ## Resumo executivo
 
@@ -142,7 +143,7 @@ python -c "import nbformat; from nbclient import NotebookClient; p='notebooks/01
 | `final` | Confirmação **única** do campeão no holdout de teste | `holdout-*.csv`, `figura-e6-01-holdout.png` |
 | `artigo` | Formata as tabelas e os números do artigo, só a partir de `reports/tables/` e `reports/figures/` (não ajusta nada) | `reports/tables/artigo-*.tex` |
 
-### Artigo (E7)
+### Artigo e slides (E7)
 
 - **Artigo:** [`article/artigo.tex`](article/artigo.tex) (IMRaD, 8 páginas, 20
   referências em [`referencias.bib`](article/referencias.bib)). Nenhum número
@@ -153,6 +154,10 @@ python -c "import nbformat; from nbclient import NotebookClient; p='notebooks/01
   imagem Docker `texlive/texlive`. Sem `make`:
   `cd article && latexmk -pdf artigo.tex`. O PDF compilado fica em
   [`article/artigo.pdf`](article/artigo.pdf).
+- **Slides:** [`slides/apresentacao-g02.pptx`](slides/apresentacao-g02.pptx)
+  (cópia em PDF: [`slides/apresentacao-g02.pdf`](slides/apresentacao-g02.pdf)),
+  12 slides no roteiro ODS/decisão → dados → método → resultados com IC →
+  interpretação → limitações → demo do `docker run` → próximos passos.
 - Para regenerar só as tabelas e os números do artigo, sem rodar os modelos de novo:
   `python -m src.pipeline --etapa artigo` (≈ 3 s).
 
@@ -310,7 +315,7 @@ grupo-02-perdas-agua-ods6/
 │   ├── environment.json       # versões, plataforma e commit da última execução
 │   └── reproducao-docker.txt  # log do docker run em ambiente limpo
 ├── article/                   # artigo.tex (IMRaD), referencias.bib e artigo.pdf (E7)
-├── slides/                    # slides da apresentação (E7)
+├── slides/                    # apresentacao-g02.pptx e .pdf (E7)
 └── docs/
     ├── proposta.md            # E1: ODS, pergunta, decisão e riscos
     ├── dicionario-de-dados.md # E2: fonte, licença, variáveis e qualidade
